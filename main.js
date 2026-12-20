@@ -4,7 +4,7 @@ const body = document.body;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const VIEW_W = 1440, VIEW_H = 900, STAGES = 3;
 
-const state = { phase: 'gate', stage: 0, focus: null, mx: 0, my: 0, inside: false };
+const state = { phase: 'gate', stage: 0, focus: null, compose: false };
 const cam = $('#cam');
 
 // ------------------------------------------------------------ geometry: the visible part of the 1440x900 view
@@ -144,7 +144,7 @@ function ripple(ox, oy) {
   if (key === rippleKey) return;
   rippleKey = key;
   // waves travel outward from the centre of the orbit
-  for (const d of dots) d.off = (Math.hypot(d.x - ox, d.y - oy) / 90) % CYCLE;
+  for (const d of dots) { d.dist = Math.hypot(d.x - ox, d.y - oy); d.off = (d.dist / 90) % CYCLE; }
 }
 let dpr = 1;
 function sizeCanvas() {
@@ -157,11 +157,18 @@ function drawField(now) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#fff';
+    // easter eggs: a shockwave ring, or the field spelling a word
+    const waveR = nova ? (now - nova) * .9 : -1;
+    if (waveR > 2200) nova = 0;
+    const wordK = wordAt ? Math.min(1, (now - wordAt) / 400, Math.max(0, (wordAt + 4200 - now) / 700)) : 0;
+    if (wordAt && now > wordAt + 4200) wordAt = 0;
     for (const d of dots) {
       const px = (d.x - v.x0) * k, py = (d.y - v.y0) * k;
       if (px < -20 || py < -20 || px > canvas.width + 20 || py > canvas.height + 20) continue;
       const t = (((time - d.off) % CYCLE) + CYCLE) % CYCLE / CYCLE;
-      const [path, sc, a] = frames[Math.floor(t * FRAMES) % FRAMES];
+      let [path, sc, a] = frames[Math.floor(t * FRAMES) % FRAMES];
+      if (waveR > 0) { const w = Math.exp(-((((d.dist || 0) - waveR) / 70) ** 2)); sc *= 1 + 1.4 * w; a = Math.min(1, a + w); }
+      if (wordK) { if (d.word) { sc += (.62 - sc) * wordK; a += (1 - a) * wordK; } else a *= 1 - .7 * wordK; }
       ctx.globalAlpha = a;
       ctx.setTransform(k * sc, 0, 0, k * sc, px, py);
       ctx.fill(path);
@@ -181,6 +188,8 @@ function camera() {
     return [tx - fs * state.focus.lx, ty - fs * state.focus.ly, fs];
   }
   if (state.phase !== 'live') return [v.x0 + v.w / 2, v.y0 + v.h / 2, Math.min(2.6, v.h / 340, v.w / 300)];
+  if (state.compose) return v.narrow ? [v.x0 + v.w / 2, v.y0 + v.h * .14, Math.min(1, v.w / 1000) * .36]
+                                     : [v.x0 + v.w * .27, v.y0 + v.h * .5, Math.min(.8, v.h / 1100)];
   return camFor(state.stage);
 }
 function render() {
@@ -190,9 +199,8 @@ function render() {
   const f = state.focus;
   body.classList.toggle('labels', state.phase === 'live' && state.stage === 0 && !f);
   body.classList.toggle('focused', !!f);
-  $('#ring-b').style.opacity = f ? (f.ring === 'b' ? 1 : .2) : 1;
-  $('#ring-d').style.opacity = f ? (f.ring === 'd' ? 1 : .2) : 1;
-  document.querySelectorAll('.stage').forEach(el => el.classList.toggle('on', state.phase === 'live' && !f && +el.dataset.stage === state.stage));
+  for (const k of ['b', 'd']) { const r = $('#ring-' + k); if (r) r.style.opacity = f ? (f.ring === k ? 1 : .2) : 1; }
+  document.querySelectorAll('.stage').forEach(el => el.classList.toggle('on', state.phase === 'live' && !f && !state.compose && +el.dataset.stage === state.stage));
 }
 // ------------------------------------------------------------ intro: press any key, the avatar plays once, the orrery assembles
 function setPhase(p) {
@@ -222,11 +230,59 @@ function enter() {
 }
 $('#gate').addEventListener('click', enter);
 
+// ------------------------------------------------------------ content: site.json drives the orbit, chips, links and services
+let SITE = null;
+const PROJ = {};                      // visible projects by name
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function orbitSVG(items, r, key, filled, stars) {
+  let s = `<g id="ring-${key}" class="ring"><circle r="${r}" fill="none" stroke="#fff" stroke-width="1.3" opacity=".55"/><g class="orbit orbit-${key}">`;
+  items.forEach((p, i) => {
+    const st = stars ? `  ${p.stars ?? 0}★` : '';
+    const w = (p.name.length + (stars ? String(p.stars ?? 0).length + 3 : 0)) * 8.2 + 28;
+    const ang = 2 * Math.PI * i / items.length + (key === 'd' ? .4 : 0);
+    const dot = filled ? '<circle class="dot" r="8" fill="#fff"/>' : '<circle class="dot" r="8" fill="#000" stroke="#fff" stroke-width="2"/>';
+    s += `<g transform="translate(${(r * Math.cos(ang)).toFixed(1)} ${(r * Math.sin(ang)).toFixed(1)})"><g class="upright upright-${key}">` +
+      `<g class="node" role="button" tabindex="0" aria-label="Zoom in on ${esc(p.name)}" data-name="${esc(p.name)}">` +
+      `<circle r="22" fill="transparent"/>${dot}<g class="lbl">` +
+      `<rect x="16" y="-15" width="${w.toFixed(0)}" height="30" rx="15" fill="#000" stroke="rgba(255,255,255,.45)" stroke-width="1.3"/>` +
+      `<rect class="hl" x="16" y="-15" width="${w.toFixed(0)}" height="30" rx="15" fill="#fff"/>` +
+      `<text x="${(16 + w / 2).toFixed(0)}" y="5" text-anchor="middle" font-size="13.5" fill="#fff"><tspan font-weight="600">${esc(p.name)}</tspan>` +
+      (stars ? `<tspan class="stars" data-repo="${esc(p.repo)}">${st}</tspan>` : '') + '</text></g></g></g></g>';
+  });
+  return s + '</g></g>';
+}
+function renderSite(site) {
+  SITE = site;
+  for (const k in PROJ) delete PROJ[k];
+  const shown = (site.projects || []).filter(p => !p.hidden);
+  shown.forEach(p => { PROJ[p.name] = p; });
+  $('#orbits').innerHTML = orbitSVG(shown.filter(p => p.ring === 'b'), 210, 'b', true, true) +
+                           orbitSVG(shown.filter(p => p.ring !== 'b'), 330, 'd', false, false);
+  spinners = null;
+  if (site.name) { $('h1').textContent = site.name; document.title = site.name; }
+  if (site.chips) $('#chips').innerHTML = site.chips.map(c => `<m3e-chip variant="outlined">${esc(c)}</m3e-chip>`).join('');
+  if (site.email) { $('#email-btn').setAttribute('href', 'mailto:' + site.email); $('#email-btn').textContent = site.email; }
+  if (site.links) $('#links').innerHTML = site.links.map(l => `<m3e-button variant="outlined" size="medium" href="${esc(l.href)}">${esc(l.label)}</m3e-button>`).join('');
+  for (const [k, v] of Object.entries(site.stats || {})) {
+    const el = document.querySelector(`[data-stat="${k}"]`);
+    if (el && v != null) el.textContent = Number(v).toLocaleString('en-US');
+  }
+  const gc = site.services && site.services.goatcounter;
+  if (gc && !/^(localhost|127\.)/.test(location.hostname) && !document.querySelector('script[data-goatcounter]')) {
+    const s = document.createElement('script');
+    s.async = true; s.src = 'https://gc.zgo.at/count.js';
+    s.dataset.goatcounter = `https://${gc}.goatcounter.com/count`;
+    document.head.append(s);
+  }
+  render();
+}
+
 // ------------------------------------------------------------ stages and planets
 function go(i) {
   state.stage = (i + STAGES) % STAGES;
   state.focus = null;
   $('#detail').hidden = true;
+  closeCompose(true);
   render();
 }
 function unfocus() {
@@ -237,7 +293,8 @@ function unfocus() {
 }
 function focusOn(node) {
   if (state.phase !== 'live') return;
-  const name = node.dataset.name, d = window.DETAILS[name];
+  const name = node.dataset.name, d = PROJ[name];
+  if (!d) return;
   const b = node.querySelector('.dot').getBoundingClientRect();
   const v = toView(b.left + b.width / 2, b.top + b.height / 2);
   const c = camera();
@@ -250,38 +307,109 @@ function focusOn(node) {
   $('#d-lang').textContent = d.lang;
   $('#d-stars').textContent = d.stars != null ? d.stars.toLocaleString('en-US') : '–';
   $('#d-forks').textContent = d.forks != null ? d.forks.toLocaleString('en-US') : '–';
-  $('#d-meta').textContent = [d.note, d.upd ? 'Updated ' + d.upd : ''].filter(Boolean).join('  ·  ');
+  $('#d-meta').textContent = [d.note, d.updated ? 'Updated ' + d.updated : ''].filter(Boolean).join('  ·  ');
   const link = $('#d-link');
-  link.setAttribute('href', d.href);
-  link.textContent = d.repo ? 'Open on GitHub' : 'Join the server';
+  link.setAttribute('href', d.href || (d.repo ? 'https://github.com/' + d.repo : '#'));
+  link.textContent = d.repo ? 'Open on GitHub' : 'Open';
   const det = $('#detail');
   det.hidden = true; void det.offsetWidth; det.hidden = false;   // replay the rise animations
   render();
 }
-document.querySelectorAll('.node').forEach(n => {
-  n.addEventListener('click', e => { e.stopPropagation(); focusOn(n); });
-  n.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); focusOn(n); } });
+// planets are re-rendered from site.json, so listen on the orbit group
+$('#orbits').addEventListener('click', e => { const n = e.target.closest('.node'); if (n) { e.stopPropagation(); focusOn(n); } });
+$('#orbits').addEventListener('keydown', e => {
+  const n = e.target.closest('.node');
+  if (n && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); focusOn(n); }
 });
 $('#d-back').addEventListener('click', e => { e.stopPropagation(); unfocus(); });
 $('#root').addEventListener('click', e => {
   if (state.phase === 'gate') return enter();
-  if (e.target.closest('a, button, m3e-button, m3e-chip, #detail, .node')) return;
+  if (e.target.closest('a, button, m3e-button, m3e-chip, #detail, #compose, m3e-snackbar, .node')) return;
   unfocus();
 });
 
+// ------------------------------------------------------------ contact form: the worker keeps a copy for the admin panel, Web3Forms emails it
+const compose = $('#compose');
+function openCompose() {
+  if (state.phase !== 'live') return;
+  state.compose = true;
+  compose.hidden = true; void compose.offsetWidth; compose.hidden = false;
+  render();
+  setTimeout(() => $('#c-name').focus?.(), 450);
+}
+function closeCompose(quiet) {
+  if (!state.compose) return;
+  state.compose = false;
+  compose.hidden = true;
+  if (!quiet) render();
+}
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.open = false;
+  requestAnimationFrame(() => { t.open = true; });
+}
+$('#c-open').addEventListener('click', e => { e.stopPropagation(); openCompose(); });
+$('#c-cancel').addEventListener('click', e => { e.stopPropagation(); closeCompose(); });
+for (const id of ['#c-name', '#c-email']) $(id).addEventListener('input', () => $(id).removeAttribute('error'));
+$('#c-msg').addEventListener('input', () => $('#c-msg-field').removeAttribute('error'));
+let sending = false;
+async function send() {
+  if (sending) return;
+  const nameEl = $('#c-name'), emailEl = $('#c-email'), msgEl = $('#c-msg');
+  const v = { name: String(nameEl.value || '').trim(), email: String(emailEl.value || '').trim(), message: msgEl.value.trim() };
+  const badName = !v.name, badEmail = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email), badMsg = !v.message;
+  nameEl.toggleAttribute('error', badName);
+  emailEl.toggleAttribute('error', badEmail);
+  $('#c-msg-field').toggleAttribute('error', badMsg);
+  if (badName || badEmail || badMsg) return;
+  const done = () => {
+    nameEl.value = ''; emailEl.value = ''; msgEl.value = '';
+    closeCompose();
+    toast('Sent. Thanks for the message!');
+  };
+  if ($('#c-form .hp').value) return done();            // a bot filled the hidden field
+  const svc = (SITE && SITE.services) || {};
+  if (!svc.api && !svc.web3forms) {
+    location.href = `mailto:${SITE?.email || 'dim@dim.contact'}?subject=${encodeURIComponent('Hi from ' + v.name)}&body=${encodeURIComponent(v.message)}`;
+    return;
+  }
+  sending = true;
+  $('#c-wait').hidden = false; $('#c-send').setAttribute('disabled', '');
+  const jobs = [];
+  if (svc.api) jobs.push(fetch(svc.api.replace(/\/$/, '') + '/contact', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(v),
+  }).then(r => { if (!r.ok) throw new Error(r.status); }));
+  if (svc.web3forms) jobs.push(fetch('https://api.web3forms.com/submit', {
+    method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ access_key: svc.web3forms, subject: `New message from ${v.name} via dim.contact`, from_name: 'dim.contact',
+                           name: v.name, email: v.email, replyto: v.email, message: v.message, botcheck: '' }),
+  }).then(r => r.json()).then(j => { if (!j.success) throw new Error(j.message); }));
+  const res = await Promise.allSettled(jobs);
+  sending = false;
+  $('#c-wait').hidden = true; $('#c-send').removeAttribute('disabled');
+  if (res.some(r => r.status === 'fulfilled')) done();
+  else toast(`That didn't send. You can email ${SITE?.email || 'dim@dim.contact'} instead.`);
+}
+$('#c-send').addEventListener('click', e => { e.stopPropagation(); send(); });
+$('#c-form').addEventListener('submit', e => { e.preventDefault(); send(); });
+
 // keyboard, wheel and swipe travel between stages
+const typing = e => e.composedPath().some(n => n.tagName === 'INPUT' || n.tagName === 'TEXTAREA');
 const interactive = el => el && el.closest && el.closest('a, button, m3e-button, .node, input, textarea');
 addEventListener('keydown', e => {
   if (state.phase === 'gate') { if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); enter(); } return; }
   if (state.phase !== 'live') return;
-  if (e.key === 'Escape') return unfocus();
-  if (state.focus) return;
+  if (e.key === 'Escape') { if (state.compose) return closeCompose(); return unfocus(); }
+  if (typing(e)) return;
+  egg(e);
+  if (state.focus || state.compose) return;
   if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key) || (e.key === ' ' && !interactive(e.target))) { e.preventDefault(); go(state.stage + 1); }
   if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); go(state.stage - 1); }
 });
 let wheelAt = 0;
 addEventListener('wheel', e => {
-  if (state.phase !== 'live') return;
+  if (state.phase !== 'live' || state.compose) return;
   const now = Date.now();
   if (Math.abs(e.deltaY) < 8 || now - wheelAt < 900) return;
   wheelAt = now;
@@ -293,7 +421,7 @@ addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, { passiv
 addEventListener('touchend', e => {
   if (touchY == null) return;
   const dy = touchY - e.changedTouches[0].clientY; touchY = null;
-  if (state.phase !== 'live' || Math.abs(dy) < 50 || dragged) return;
+  if (state.phase !== 'live' || state.compose || Math.abs(dy) < 50 || dragged) return;
   if (state.focus) return unfocus();
   go(state.stage + (dy > 0 ? 1 : -1));
 }, { passive: true });
@@ -310,7 +438,7 @@ document.addEventListener('mouseleave', () => { lastMove = null; magnet(-1e4, -1
 // the ring animations, with how many seconds of animation equal one full turn and which way they run
 let spinners = null;
 function getSpinners() {
-  if (spinners) return spinners;
+  if (spinners && spinners.length) return spinners;
   const groups = [['.orbit-b, .upright-b', 70, 1], ['.orbit-d, .upright-d', 110, -1], ['.spin', 28, 1]];
   spinners = groups.flatMap(([sel, turn, dir]) =>
     [...document.querySelectorAll(sel)].flatMap(el => el.getAnimations()).map(anim => ({ anim, turn, dir, period: anim.effect.getComputedTiming().duration / 1000 })));
@@ -344,7 +472,7 @@ function orbitCentre() {
 }
 $('#root').addEventListener('pointerdown', e => {
   dragged = false;
-  if (state.phase !== 'live' || state.focus || e.button !== 0 || e.target.closest('a, button, m3e-button, m3e-chip, #detail')) return;
+  if (state.phase !== 'live' || state.focus || state.compose || e.button !== 0 || e.target.closest('a, button, m3e-button, m3e-chip, #detail, #compose, m3e-snackbar')) return;
   const [cx, cy, reach] = orbitCentre();
   if (Math.hypot(e.clientX - cx, e.clientY - cy) > reach) return;
   const a = Math.atan2(e.clientY - cy, e.clientX - cx);
@@ -370,6 +498,7 @@ function release(e) {
   if (dragged && dt > 0 && performance.now() - l[0] < 80) spinVel = Math.max(-40, Math.min(40, (l[1] - f[1]) / dt));
   drag = null;
   body.classList.remove('spinning');
+  if (Math.abs(spinVel) >= 30) found('velocity');
 }
 addEventListener('pointerup', release);
 addEventListener('pointercancel', release);
@@ -379,7 +508,7 @@ addEventListener('click', e => { if (dragged) { e.stopPropagation(); e.preventDe
 // magnetic controls: buttons and chips lean towards the cursor as it comes near
 const MAGNET_R = 110, PULL = .28;
 function magnet(x, y) {
-  for (const el of document.querySelectorAll('.stage.on m3e-button, .stage.on m3e-chip, #detail:not([hidden]) m3e-button')) {
+  for (const el of document.querySelectorAll('.stage.on m3e-button, .stage.on m3e-chip, #detail:not([hidden]) m3e-button, #compose:not([hidden]) m3e-button')) {
     const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const dx = x - cx, dy = y - cy, reach = MAGNET_R + Math.max(r.width, r.height) / 2;
     const d = Math.hypot(dx, dy);
@@ -392,7 +521,7 @@ addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { siz
 
 // ------------------------------------------------------------ live GitHub numbers (cached for an hour)
 async function live() {
-  const KEY = 'dim-gh-v2', HOUR = 36e5, LOGIN = 'dim-ghub';
+  const KEY = 'dim-gh-v3', HOUR = 36e5, LOGIN = SITE?.github || 'dim-ghub';
   let data;
   try {
     const c = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -402,12 +531,12 @@ async function live() {
     const get = p => fetch('https://api.github.com/' + p, { headers: { Accept: 'application/vnd.github+json' } })
       .then(r => r.ok ? r.json() : Promise.reject(r.status));
     try {
-      const extra = Object.values(window.DETAILS).map(d => d.repo).filter(r => r && !r.startsWith(LOGIN + '/'));
+      const extra = (SITE?.projects || []).map(d => d.repo).filter(r => r && !r.startsWith(LOGIN + '/'));
       const [user, repos, ...others] = await Promise.all([
         get(`users/${LOGIN}`), get(`users/${LOGIN}/repos?type=owner&per_page=100`), ...extra.map(r => get(`repos/${r}`)),
       ]);
       const repo = {};
-      [...repos, ...others].forEach(r => { repo[r.full_name] = { stars: r.stargazers_count, forks: r.forks_count }; });
+      [...repos, ...others].forEach(r => { repo[r.full_name] = { stars: r.stargazers_count, forks: r.forks_count, pushed: r.pushed_at, lang: r.language }; });
       data = { repos: user.public_repos, followers: user.followers,
                stars: repos.filter(r => !r.fork).reduce((s, r) => s + r.stargazers_count, 0), repo };
       localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), data }));
@@ -417,9 +546,11 @@ async function live() {
     const el = document.querySelector(`[data-stat="${k}"]`);
     if (el && data[k] != null) el.textContent = data[k].toLocaleString('en-US');
   }
-  for (const d of Object.values(window.DETAILS)) {
+  for (const d of SITE?.projects || []) {
     const r = d.repo && data.repo[d.repo];
-    if (r) { d.stars = r.stars; d.forks = r.forks; }
+    if (!r) continue;
+    d.stars = r.stars; d.forks = r.forks;
+    if (r.pushed) d.updated = new Date(r.pushed).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
   document.querySelectorAll('.stars[data-repo]').forEach(t => {
     const r = data.repo[t.dataset.repo];
@@ -431,4 +562,69 @@ sizeCanvas();
 render();
 requestAnimationFrame(drawField);
 m3eShapes().then(() => { if (reduced) drawField(0); });
-live();
+fetch('site.json', { cache: 'no-cache' }).then(r => r.json()).then(renderSite).then(live).catch(() => {});
+
+// ------------------------------------------------------------ easter eggs
+const EGGS = { nova: 'Supernova', encore: 'Encore', word: 'Name in lights', velocity: 'Escape velocity', console: 'Inspector' };
+let nova = 0, wordAt = 0;
+function found(id) {
+  let got = [];
+  try { got = JSON.parse(localStorage.getItem('dim-eggs') || '[]'); } catch {}
+  const fresh = !got.includes(id);
+  if (fresh) { got.push(id); try { localStorage.setItem('dim-eggs', JSON.stringify(got)); } catch {} }
+  toast(`${fresh ? 'Easter egg' : 'Again'}: ${EGGS[id]}  ·  ${got.length} of ${Object.keys(EGGS).length} found`);
+}
+// ↑↑↓↓←→←→ B A: the rings fling at full speed and a shockwave runs through the field
+const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+let konamiAt = 0, typed = '';
+function egg(e) {
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  konamiAt = key === KONAMI[konamiAt] ? konamiAt + 1 : key === KONAMI[0] ? 1 : 0;
+  if (konamiAt === KONAMI.length) { konamiAt = 0; supernova(); }
+  if (key.length === 1) {
+    typed = (typed + key).slice(-12);
+    const name = (SITE?.name || 'dim').toLowerCase();
+    if (typed.endsWith(name)) { typed = ''; spell(SITE?.name || 'DiM'); }
+  }
+}
+function supernova() {
+  nova = performance.now();
+  spinVel = 40;
+  body.classList.remove('nova'); void body.offsetWidth; body.classList.add('nova');
+  setTimeout(() => body.classList.remove('nova'), 1600);
+  found('nova');
+}
+// typing the name lights up the dots that fall inside its letters
+function spell(word) {
+  const v = visible(), c = document.createElement('canvas');
+  c.width = VIEW_W; c.height = VIEW_H;
+  const g = c.getContext('2d'), size = Math.min(v.h * .62, v.w / (word.length * .62));
+  g.font = `700 ${size}px 'Google Sans Flex', system-ui, sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(word, v.x0 + v.w / 2, v.y0 + v.h / 2);
+  const px = g.getImageData(0, 0, VIEW_W, VIEW_H).data;
+  for (const d of dots) d.word = px[(Math.round(d.y) * VIEW_W + Math.round(d.x)) * 4 + 3] > 128;
+  wordAt = performance.now();
+  found('word');
+}
+// clicking the avatar five times quickly plays the reveal again
+let avClicks = [];
+$('#av').addEventListener('click', () => {
+  if (state.phase !== 'live') return;
+  const now = Date.now();
+  avClicks = avClicks.filter(t => now - t < 2000).concat(now);
+  if (avClicks.length < 5) return;
+  avClicks = [];
+  const img = new Image();
+  img.src = 'assets/avatar-reveal.gif?v=' + now;
+  img.decode().catch(() => {}).then(() => {
+    $('#av-once').setAttribute('href', img.src);
+    body.classList.add('encore');
+    setTimeout(() => body.classList.remove('encore'), 2500);
+    found('encore');
+  });
+});
+// for the curious: open the console
+console.log('%cDiM', 'font: 700 48px system-ui; color: #fff; background: #000; padding: 4px 16px; border-radius: 12px');
+console.log('Hi there. Five things are hidden on this page. One of them is right here: run dim.secret()');
+window.dim = { secret() { found('console'); return 'Found it. Try the arrow keys next: ↑↑↓↓←→←→ B A'; } };

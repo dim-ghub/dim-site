@@ -67,7 +67,7 @@ text{font-family:var(--font)}
 
 /* stage panels */
 .rise{animation:rise .7s var(--ease) both;animation-delay:var(--d,0ms)}
-.stage,#detail{position:absolute;display:none;flex-direction:column}
+.stage,#detail,#compose{position:absolute;display:none;flex-direction:column}
 .stage.on{display:flex}
 #detail:not([hidden]){display:flex}
 .stage[data-stage="0"]{left:56px;top:52px;gap:14px;pointer-events:none}
@@ -104,6 +104,28 @@ body{background:#000!important}
 .ghost{height:52px;padding:0 24px;border-radius:999px;border:1.3px solid var(--soft);background:transparent;cursor:pointer;font-size:17px;font-weight:500;transition:background .2s,border-radius .35s var(--ease)}
 .ghost:hover,.ghost:focus-visible{background:rgba(255,255,255,.08);border-radius:14px;outline:none}
 
+/* contact: email + compose, and the message panel */
+.mailrow{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#compose{right:56px;top:50%;transform:translateY(-50%);width:min(600px,46%);gap:14px;padding:36px;border-radius:32px;border:1.3px solid var(--line);background:rgba(0,0,0,.82);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);max-height:calc(100% - 48px);overflow:auto}
+#compose:not([hidden]){display:flex}
+#compose .kind{margin:0;font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+#compose h2{margin:0 0 6px;font-size:56px;line-height:1;font-weight:700;letter-spacing:-.02em}
+#c-form{display:flex;flex-direction:column;gap:4px}
+#c-form .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#c-form m3e-text-field,#c-form m3e-form-field{width:100%}
+#c-form textarea{font:inherit;resize:none}
+#c-form .actions{align-items:center}
+#c-wait{--m3e-loading-indicator-size:40px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+#compose m3e-button{transition:translate .45s var(--ease)}
+m3e-snackbar{--m3e-snackbar-container-color:#fff;color:#000}
+
+/* easter eggs */
+@keyframes nova{0%{transform:scale(1)}18%{transform:scale(1.18)}100%{transform:scale(1)}}
+.nova #av{animation:nova 1.4s var(--ease)}
+.encore #av-once{display:inline}
+.encore #av-still{display:none}
+
 /* phones and narrow windows: panels sit along the bottom, the orrery above them */
 @media (max-width: 860px){
   h1{font-size:64px}
@@ -116,6 +138,9 @@ body{background:#000!important}
   #detail h2{font-size:40px}
   #detail .desc{font-size:17px}
   .cell{padding:12px 14px}.cell-v{font-size:22px}
+  #compose{left:12px;right:12px;top:auto;bottom:12px;transform:none;width:auto;padding:22px;border-radius:24px;max-height:calc(100% - 140px)}
+  #compose h2{font-size:38px}
+  #c-form .pair{grid-template-columns:1fr;gap:0}
 }
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}

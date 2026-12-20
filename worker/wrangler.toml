@@ -1,0 +1,12 @@
+name = "dim-contact-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://dim.contact,https://www.dim.contact,https://dim-ghub.github.io,http://localhost:8731"
+GH_REPO = "dim-ghub/dim-site"
+GC_SITE = ""
+
+[[kv_namespaces]]
+binding = "KV"
+id = "REPLACE_ME"

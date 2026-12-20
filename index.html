@@ -36,7 +36,7 @@
 <image id="av-still" href="assets/avatar.png" x="-98" y="-98" width="196" height="196" clip-path="url(#avc)" preserveAspectRatio="xMidYMid slice"/>
 <circle class="frame" r="98" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.3"/>
 </g>
-<g class="sys"><g id="ring-b" class="ring"><circle r="210" fill="none" stroke="#fff" stroke-width="1.3" opacity=".55"/><g class="orbit orbit-b"><g transform="translate(210.0 0.0)"><g class="upright upright-b"><g class="node" role="button" tabindex="0" aria-label="Zoom in on Atlas" data-name="Atlas"><circle r="22" fill="transparent"/><circle class="dot" r="8" fill="#fff"/><g class="lbl"><rect x="16" y="-15" width="110" height="30" rx="15" fill="#000" stroke="rgba(255,255,255,.45)" stroke-width="1.3"/><rect class="hl" x="16" y="-15" width="110" height="30" rx="15" fill="#fff"/><text x="71" y="5" text-anchor="middle" font-size="13.5" fill="#fff"><tspan font-weight="600">Atlas</tspan><tspan class="stars" data-repo="AstraSuite/Atlas">  34★</tspan></text></g></g></g></g><g transform="translate(0.0 210.0)"><g class="upright upright-b"><g class="node" role="button" tabindex="0" aria-label="Zoom in on midnight-shell" data-name="midnight-shell"><circle r="22" fill="transparent"/><circle class="dot" r="8" fill="#fff"/><g class="lbl"><rect x="16" y="-15" width="192" height="30" rx="15" fill="#000" stroke="rgba(255,255,255,.45)" stroke-width="1.3"/><rect class="hl" x="16" y="-15" width="192" height="30" rx="15" fill="#fff"/><text x="112" y="5" text-anchor="middle" font-size="13.5" fill="#fff"><tspan font-weight="600">midnight-shell</tspan><tspan class="stars" data-repo="dim-ghub/midnight-shell">  209★</tspan></text></g></g></g></g><g transform="translate(-210.0 0.0)"><g class="upright upright-b"><g class="node" role="button" tabindex="0" aria-label="Zoom in on Airlock" data-name="Airlock"><circle r="22" fill="transparent"/><circle class="dot" r="8" fill="#fff"/><g class="lbl"><rect x="16" y="-15" width="126" height="30" rx="15" fill="#000" stroke="rgba(255,255,255,.45)" stroke-width="1.3"/><rect class="hl" x="16" y="-15" width="126" height="30" rx="15" fill="#fff"/><text x="79" y="5" text-anchor="middle" font-size="13.5" fill="#fff"><tspan font-weight="600">Airlock</tspan><tspan class="stars" data-repo="AstraSuite/Airlock">  62★</tspan></text></g></g></g></g><g transform="translate(-0.0 -210.0)"><g class="upright upright-b"><g class="node" role="button" tabindex="0" aria-label="Zoom in on Accord" data-name="Accord"><circle r="22" fill="transparent"/><circle class="dot" r="8" fill="#fff"/><g class="lbl"><rect x="16" y="-15" width="110" height="30" rx="15" fill="#000" stroke="rgba(255,255,255,.45)" stroke-width="1.3"/><rect class="hl" x="16" y="-15" width="110" height="30" rx="15" fill="#fff"/><text x="71" y="5" text-anchor="middle" font-size="13.5" fill="#fff"><tspan font-weight="600">Accord</tspan><tspan class="stars" data-repo="dim-ghub/Accord">  3★</tspan></text></g></g></g></g></g></g><g id="ring-d" class="ring"><circle r="330" fill="none" stroke="#fff" stroke-width="1.3" opacity=".55"/><g class="orbit orbit-d"><g transform="translate(304.0 128.5)"><g class="upright upright-d"><g class="node" role="button" tabindex="0" aria-label="Zoom in on Bibata-Caelestia" data-name="Bibata-Caelestia"><circle r="22" fill="transparent"/><circle class="dot" r="8" fill="#000" stroke="#fff" stroke-width="2"/><g class="lbl"><rect x="16" y="-15" width="159" height="30" rx="15" fill="#000" stroke="rgba(255,255,255,.45)" stroke-width="1.3"/><rect class="hl" x="16" y="-15" width="159" height="30" rx="15" fill="#fff"/><text x="96" y="5" text-anchor="middle" font-size="13.5" fill="#fff"><tspan font-weight="600">Bibata-Caelestia</tspan></text></g></g></g></g><g transform="translate(-263.3 199.0)"><g class="upright upright-d"><g class="node" role="button" tabindex="0" aria-label="Zoom in on Caelestia-Grub" data-name="Caelestia-Grub"><circle r="22" fill="transparent"/><circle class="dot" r="8" fill="#000" stroke="#fff" stroke-width="2"/><g class="lbl"><rect x="16" y="-15" width="143" height="30" rx="15" fill="#000" stroke="rgba(255,255,255,.45)" stroke-width="1.3"/><rect class="hl" x="16" y="-15" width="143" height="30" rx="15" fill="#fff"/><text x="87" y="5" text-anchor="middle" font-size="13.5" fill="#fff"><tspan font-weight="600">Caelestia-Grub</tspan></text></g></g></g></g><g transform="translate(-40.7 -327.5)"><g class="upright upright-d"><g class="node" role="button" tabindex="0" aria-label="Zoom in on Caelestia-Plymouth" data-name="Caelestia-Plymouth"><circle r="22" fill="transparent"/><circle class="dot" r="8" fill="#000" stroke="#fff" stroke-width="2"/><g class="lbl"><rect x="16" y="-15" width="176" height="30" rx="15" fill="#000" stroke="rgba(255,255,255,.45)" stroke-width="1.3"/><rect class="hl" x="16" y="-15" width="176" height="30" rx="15" fill="#fff"/><text x="104" y="5" text-anchor="middle" font-size="13.5" fill="#fff"><tspan font-weight="600">Caelestia-Plymouth</tspan></text></g></g></g></g></g></g></g>
+<g class="sys" id="orbits"></g>
 <g id="halo"><circle class="halo-pulse" r="16" fill="none" stroke="#fff" stroke-width="1.5"/><circle r="15" fill="none" stroke="#fff" stroke-width="1.2" opacity=".8"/></g>
 </g>
 </svg>
@@ -48,7 +48,7 @@
 
 <section class="stage" data-stage="0" aria-label="DiM">
 <h1 class="rise">DiM</h1>
-<m3e-chip-set class="rise tags" style="--d: 80ms"><m3e-chip variant="outlined">he/him</m3e-chip><m3e-chip variant="outlined">/dɪm/</m3e-chip></m3e-chip-set>
+<m3e-chip-set id="chips" class="rise tags" style="--d: 80ms"><m3e-chip variant="outlined">he/him</m3e-chip><m3e-chip variant="outlined">/dɪm/</m3e-chip></m3e-chip-set>
 </section>
 
 <section class="stage" data-stage="1" aria-label="Numbers">
@@ -56,12 +56,38 @@
 </section>
 
 <section class="stage" data-stage="2" aria-label="Contact">
-<m3e-button class="rise" style="--d: 80ms" variant="filled" size="large" href="mailto:dim@dim.contact">dim@dim.contact</m3e-button>
-<m3e-button-group class="rise" style="--d: 180ms" variant="connected" size="medium">
+<div class="rise mailrow" style="--d: 80ms">
+<m3e-button id="email-btn" variant="filled" size="large" href="mailto:dim@dim.contact">dim@dim.contact</m3e-button>
+<m3e-button id="c-open" variant="tonal" size="large">Write a message</m3e-button>
+</div>
+<m3e-button-group id="links" class="rise" style="--d: 180ms" variant="connected" size="medium">
 <m3e-button variant="outlined" size="medium" href="https://matrix.to/#/@d-im:beeper.com">Matrix</m3e-button>
 <m3e-button variant="outlined" size="medium" href="https://github.com/dim-ghub">GitHub</m3e-button>
 <m3e-button variant="outlined" size="medium" href="https://discord.gg/9WnMtndyjx">Discord</m3e-button>
 </m3e-button-group>
+</section>
+
+<section id="compose" aria-label="Write a message" hidden>
+<p class="rise kind" style="--d: 150ms">Message</p>
+<h2 class="rise" style="--d: 210ms">Say hi</h2>
+<form id="c-form" class="rise" style="--d: 290ms" novalidate>
+<div class="pair">
+<m3e-text-field id="c-name" name="name" label="Name" variant="outlined" required autocomplete="name" maxlength="100" error-text="Add your name"></m3e-text-field>
+<m3e-text-field id="c-email" name="email" label="Email" type="email" variant="outlined" required autocomplete="email" maxlength="200" error-text="Enter a valid email address"></m3e-text-field>
+</div>
+<m3e-form-field id="c-msg-field" variant="outlined">
+<label slot="label" for="c-msg">Message</label>
+<textarea id="c-msg" name="message" required maxlength="5000"></textarea>
+<m3e-textarea-autosize for="c-msg" min-rows="4" max-rows="9"></m3e-textarea-autosize>
+<span slot="error">Write a message first</span>
+</m3e-form-field>
+<input class="hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
+<div class="actions">
+<m3e-button id="c-send" variant="filled" size="medium">Send</m3e-button>
+<m3e-button id="c-cancel" variant="outlined" size="medium">Cancel</m3e-button>
+<m3e-loading-indicator id="c-wait" hidden></m3e-loading-indicator>
+</div>
+</form>
 </section>
 
 <section id="detail" aria-live="polite" hidden>
@@ -75,14 +101,14 @@
 <m3e-button id="d-back" variant="outlined" size="medium">Back to orbit</m3e-button>
 </div>
 </section>
+<m3e-snackbar id="toast" dismissible duration="5000"></m3e-snackbar>
 </div>
 </m3e-theme>
 <noscript><p style="position:fixed;bottom:16px;left:0;right:0;text-align:center;color:#a3a3a3">DiM · <a href="https://github.com/dim-ghub">GitHub</a> · <a href="mailto:dim@dim.contact">dim@dim.contact</a></p></noscript>
-<script>window.DETAILS = {"Atlas": {"kind": "Build", "desc": "Native Caelestia file manager", "lang": "QML", "stars": 34, "forks": 10, "upd": "26 Nov 2026", "repo": "AstraSuite/Atlas", "note": "Part of AstraSuite", "href": "https://github.com/AstraSuite/Atlas", "name": "Atlas"}, "midnight-shell": {"kind": "Build", "desc": "Basically Caelestia++: a fuller Hyprland desktop shell", "lang": "QML", "stars": 209, "forks": 21, "upd": "20 Oct 2026", "repo": "dim-ghub/midnight-shell", "note": "Built on caelestia-dots/shell", "href": "https://github.com/dim-ghub/midnight-shell", "name": "midnight-shell"}, "Airlock": {"kind": "Build", "desc": "A Material 3 Expressive greetd login screen based on Caelestia", "lang": "QML", "stars": 62, "forks": 7, "upd": "16 Nov 2026", "repo": "AstraSuite/Airlock", "note": "Part of AstraSuite", "href": "https://github.com/AstraSuite/Airlock", "name": "Airlock"}, "Accord": {"kind": "Build", "desc": "A Matrix client", "lang": "Rust", "stars": 3, "forks": 0, "upd": "11 Dec 2026", "repo": "dim-ghub/Accord", "note": "New and in progress", "href": "https://github.com/dim-ghub/Accord", "name": "Accord"}, "DiMension": {"kind": "Design", "desc": "The Discord server for everything DiM makes", "lang": "Community", "stars": null, "forks": null, "upd": "", "repo": "", "note": "discord.gg/9WnMtndyjx", "href": "https://discord.gg/9WnMtndyjx", "name": "DiMension"}, "Bibata-Caelestia": {"kind": "Design", "desc": "Open source, compact, Material-designed cursor set", "lang": "Python", "stars": 13, "forks": 1, "upd": "24 Nov 2026", "repo": "dim-ghub/Bibata-Caelestia", "note": "Built on ful1e5/Bibata_Cursor", "href": "https://github.com/dim-ghub/Bibata-Caelestia", "name": "Bibata-Caelestia"}, "Caelestia-Grub": {"kind": "Design", "desc": "A GRUB theme generator for Caelestia", "lang": "Python", "stars": 12, "forks": 1, "upd": "13 Jul 2026", "repo": "dim-ghub/Caelestia-Grub", "note": "Boot menu", "href": "https://github.com/dim-ghub/Caelestia-Grub", "name": "Caelestia-Grub"}, "Caelestia-Plymouth": {"kind": "Design", "desc": "Caelestia-themed Plymouth boot sequence", "lang": "Python", "stars": 5, "forks": 0, "upd": "16 Jun 2026", "repo": "dim-ghub/Caelestia-Plymouth", "note": "Boot splash", "href": "https://github.com/dim-ghub/Caelestia-Plymouth", "name": "Caelestia-Plymouth"}};</script>
 <script type="module">
 // Material 3 Expressive web components from M3E (github.com/matraic/m3e, MIT)
 const M3E = 'https://cdn.jsdelivr.net/npm/@m3e/web@2.15.1/';
-await Promise.all(['theme', 'shape', 'button', 'button-group', 'chips', 'progress-indicator'].map(m => import(M3E + m + '/+esm')));
+await Promise.all(['theme', 'shape', 'button', 'button-group', 'chips', 'progress-indicator', 'text-field', 'form-field', 'textarea-autosize', 'loading-indicator', 'snackbar'].map(m => import(M3E + m + '/+esm')));
 </script>
 <script src="main.js"></script>
 </body>

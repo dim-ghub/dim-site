@@ -1,0 +1,134 @@
+{
+  "name": "DiM",
+  "chips": [
+    "he/him",
+    "/dɪm/"
+  ],
+  "email": "dim@dim.contact",
+  "links": [
+    {
+      "label": "Matrix",
+      "href": "https://matrix.to/#/@d-im:beeper.com"
+    },
+    {
+      "label": "GitHub",
+      "href": "https://github.com/dim-ghub"
+    },
+    {
+      "label": "Discord",
+      "href": "https://discord.gg/9WnMtndyjx"
+    }
+  ],
+  "github": "dim-ghub",
+  "stats": {
+    "stars": 156,
+    "contributions": 1458,
+    "repos": 101,
+    "followers": 59
+  },
+  "projects": [
+    {
+      "name": "Atlas",
+      "ring": "b",
+      "kind": "Build",
+      "desc": "Native Caelestia file manager",
+      "lang": "QML",
+      "repo": "AstraSuite/Atlas",
+      "href": "https://github.com/AstraSuite/Atlas",
+      "note": "Part of AstraSuite",
+      "stars": 34,
+      "forks": 10,
+      "updated": "26 Nov 2026",
+      "hidden": false
+    },
+    {
+      "name": "midnight-shell",
+      "ring": "b",
+      "kind": "Build",
+      "desc": "Basically Caelestia++: a fuller Hyprland desktop shell",
+      "lang": "QML",
+      "repo": "dim-ghub/midnight-shell",
+      "href": "https://github.com/dim-ghub/midnight-shell",
+      "note": "Built on caelestia-dots/shell",
+      "stars": 209,
+      "forks": 21,
+      "updated": "20 Oct 2026",
+      "hidden": false
+    },
+    {
+      "name": "Airlock",
+      "ring": "b",
+      "kind": "Build",
+      "desc": "A Material 3 Expressive greetd login screen based on Caelestia",
+      "lang": "QML",
+      "repo": "AstraSuite/Airlock",
+      "href": "https://github.com/AstraSuite/Airlock",
+      "note": "Part of AstraSuite",
+      "stars": 62,
+      "forks": 7,
+      "updated": "16 Nov 2026",
+      "hidden": false
+    },
+    {
+      "name": "Accord",
+      "ring": "b",
+      "kind": "Build",
+      "desc": "A Matrix client",
+      "lang": "Rust",
+      "repo": "dim-ghub/Accord",
+      "href": "https://github.com/dim-ghub/Accord",
+      "note": "New and in progress",
+      "stars": 3,
+      "forks": 0,
+      "updated": "11 Dec 2026",
+      "hidden": false
+    },
+    {
+      "name": "Bibata-Caelestia",
+      "ring": "d",
+      "kind": "Design",
+      "desc": "Open source, compact, Material-designed cursor set",
+      "lang": "Python",
+      "repo": "dim-ghub/Bibata-Caelestia",
+      "href": "https://github.com/dim-ghub/Bibata-Caelestia",
+      "note": "Built on ful1e5/Bibata_Cursor",
+      "stars": 13,
+      "forks": 1,
+      "updated": "24 Nov 2026",
+      "hidden": false
+    },
+    {
+      "name": "Caelestia-Grub",
+      "ring": "d",
+      "kind": "Design",
+      "desc": "A GRUB theme generator for Caelestia",
+      "lang": "Python",
+      "repo": "dim-ghub/Caelestia-Grub",
+      "href": "https://github.com/dim-ghub/Caelestia-Grub",
+      "note": "Boot menu",
+      "stars": 12,
+      "forks": 1,
+      "updated": "13 Jul 2026",
+      "hidden": false
+    },
+    {
+      "name": "Caelestia-Plymouth",
+      "ring": "d",
+      "kind": "Design",
+      "desc": "Caelestia-themed Plymouth boot sequence",
+      "lang": "Python",
+      "repo": "dim-ghub/Caelestia-Plymouth",
+      "href": "https://github.com/dim-ghub/Caelestia-Plymouth",
+      "note": "Boot splash",
+      "stars": 5,
+      "forks": 0,
+      "updated": "16 Jun 2026",
+      "hidden": false
+    }
+  ],
+  "services": {
+    "api": "",
+    "web3forms": "",
+    "goatcounter": ""
+  }
+}
