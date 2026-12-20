@@ -5,8 +5,8 @@ compatibility_date = "2026-11-01"
 [vars]
 ALLOWED_ORIGINS = "https://dim.contact,https://www.dim.contact,https://dim-ghub.github.io,http://localhost:8731"
 GH_REPO = "dim-ghub/dim-site"
-GC_SITE = ""
+GC_SITE = "dimgoat"
 
 [[kv_namespaces]]
 binding = "KV"
-id = "REPLACE_ME"
+id = "ba1130b1e7b243a4951e43920e02d1ee"
