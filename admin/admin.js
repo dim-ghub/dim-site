@@ -55,6 +55,7 @@ function open() {
   $('#login').hidden = true;
   $('#app').hidden = false;
   loadMessages();
+  loadBlocked();
   loadStats();
   loadContent();
 }
@@ -79,6 +80,7 @@ function renderMessages() {
         <m3e-button variant="tonal" size="small" href="mailto:${esc(m.email)}?subject=${encodeURIComponent('Re: your message on dim.contact')}"><m3e-icon slot="icon" name="reply"></m3e-icon>Reply</m3e-button>
         <m3e-button variant="text" size="small" data-act="read"><m3e-icon slot="icon" name="${m.read ? 'mark_email_unread' : 'mark_email_read'}"></m3e-icon>${m.read ? 'Mark unread' : 'Mark read'}</m3e-button>
         <m3e-button variant="text" size="small" data-act="delete"><m3e-icon slot="icon" name="delete"></m3e-icon>Delete</m3e-button>
+        <m3e-button variant="text" size="small" data-act="spam"><m3e-icon slot="icon" name="block"></m3e-icon>Spam</m3e-button>
       </div>
     </article>`).join('');
 }
@@ -87,6 +89,11 @@ $('#m-list').addEventListener('click', async e => {
   const id = b.closest('.msg').dataset.id, m = messages.find(x => x.id === id);
   try {
     if (b.dataset.act === 'read') { await api('/messages/' + id, { method: 'PATCH', body: JSON.stringify({ read: !m.read }) }); m.read = !m.read; }
+    if (b.dataset.act === 'spam') {
+      if (!confirm(`Delete this message and block ${m.email}? Their future messages will be dropped quietly.`)) return;
+      await api('/messages/' + id + '/spam', { method: 'POST' }); messages = messages.filter(x => x !== m);
+      loadBlocked();
+    }
     if (b.dataset.act === 'delete') {
       if (!confirm(`Delete the message from ${m.name}? This can't be undone.`)) return;
       await api('/messages/' + id, { method: 'DELETE' }); messages = messages.filter(x => x !== m);
@@ -94,7 +101,21 @@ $('#m-list').addEventListener('click', async e => {
     renderMessages();
   } catch (err) { toast(err.message); }
 });
-$('#m-refresh').addEventListener('click', loadMessages);
+$('#m-refresh').addEventListener('click', () => { loadMessages(); loadBlocked(); });
+
+async function loadBlocked() {
+  try {
+    const { blocked } = await api('/blocked');
+    $('#b-count').textContent = blocked.length ? `(${blocked.length})` : '';
+    $('#b-list').innerHTML = blocked.length ? blocked.map(b => `<div class="blk"><span><b>${esc(b.name)}</b> ${esc(b.email)}</span>
+      <m3e-button variant="text" size="small" data-email="${esc(b.email)}">Unblock</m3e-button></div>`).join('') : '<p class="muted">Nobody is blocked.</p>';
+  } catch (e) { $('#b-list').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+$('#b-list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-email]'); if (!b) return;
+  try { await api('/blocked/' + encodeURIComponent(b.dataset.email.toLowerCase()), { method: 'DELETE' }); loadBlocked(); toast('Unblocked ' + b.dataset.email); }
+  catch (err) { toast(err.message); }
+});
 
 // ------------------------------------------------------------ stats
 const rangeDays = () => [...document.querySelectorAll('#s-range m3e-button-segment')].find(s => s.checked)?.value || 30;
@@ -237,7 +258,8 @@ function renderContent() {
     <div class="wide"><m3e-button id="f-addlink" variant="tonal" size="small"><m3e-icon slot="icon" name="add"></m3e-icon>Add link</m3e-button></div>
     <h3>Services</h3>
     <div class="wide">${field('Worker URL', d.services.api || '', 'id="f-api" type="url"')}</div>
-    ${field('Web3Forms access key', d.services.web3forms || '', 'id="f-w3f"')}${field('GoatCounter code', d.services.goatcounter || '', 'id="f-gc"')}`;
+    ${field('Web3Forms access key', d.services.web3forms || '', 'id="f-w3f"')}${field('GoatCounter code', d.services.goatcounter || '', 'id="f-gc"')}
+    <div class="wide">${field('Turnstile site key (also set TURNSTILE_SECRET on the worker)', d.services.turnstile || '', 'id="f-ts"')}</div>`;
   const on = (id, fn) => $(id).addEventListener('input', e => { fn(String(e.currentTarget.value ?? '')); dirty(); });
   on('#f-name', v => { d.name = v; });
   on('#f-chips', v => { d.chips = v.split(',').map(s => s.trim()).filter(Boolean); });
@@ -247,6 +269,7 @@ function renderContent() {
   on('#f-api', v => { d.services.api = v.trim(); });
   on('#f-w3f', v => { d.services.web3forms = v.trim(); });
   on('#f-gc', v => { d.services.goatcounter = v.trim(); });
+  on('#f-ts', v => { d.services.turnstile = v.trim(); });
   $('#c-body').querySelectorAll('.linkrow').forEach(row => {
     const l = d.links[+row.dataset.i];
     row.querySelectorAll('m3e-text-field').forEach(el => el.addEventListener('input', () => { l[el.dataset.k] = String(el.value ?? ''); dirty(); }));

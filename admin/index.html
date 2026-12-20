@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&icon_names=add,arrow_downward,arrow_upward,delete,logout,mark_email_read,mark_email_unread,open_in_new,refresh,reply">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&icon_names=add,arrow_downward,arrow_upward,block,delete,logout,mark_email_read,mark_email_unread,open_in_new,refresh,reply">
 <link rel="stylesheet" href="admin.css">
 </head>
 <body>
@@ -39,6 +39,7 @@
     <m3e-tab-panel id="p-messages">
       <div class="bar"><h2>Messages</h2><m3e-icon-button id="m-refresh" aria-label="Refresh"><m3e-icon name="refresh"></m3e-icon></m3e-icon-button></div>
       <div id="m-list" class="list"></div>
+      <details id="blocked"><summary>Blocked senders <span id="b-count"></span></summary><div id="b-list"></div></details>
     </m3e-tab-panel>
 
     <m3e-tab-panel id="p-stats">

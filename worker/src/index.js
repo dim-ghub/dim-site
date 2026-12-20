@@ -1,15 +1,21 @@
 // dim.contact API (Cloudflare Worker)
-//   POST /contact               public: store a contact-form message
+//   POST /contact               public: filter and store a contact-form message; says whether to email it
 //   GET  /me                    admin: check the password
 //   GET  /messages              admin: list messages, newest first
 //   PATCH/DELETE /messages/:id  admin: mark read/unread, delete
+//   POST /messages/:id/spam     admin: delete it and block the sender's address
+//   GET  /blocked, DELETE /blocked/:email   admin: blocked senders
 //   GET  /stats?days=30         admin: GoatCounter numbers, with the token kept here
 //   GET/PUT /content            admin: read or commit site.json in the site repo
-// Secrets: ADMIN_TOKEN (the admin password), GH_TOKEN (fine-grained, contents read/write on the repo), GC_TOKEN (optional)
+// Secrets: ADMIN_TOKEN (the admin password), GH_TOKEN (fine-grained, contents read/write on the repo), GC_TOKEN (optional),
+//          TURNSTILE_SECRET (optional: when set, every message needs a valid Cloudflare Turnstile token)
 // Vars: ALLOWED_ORIGINS, GH_REPO, GC_SITE.  KV binding: KV
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DAILY_CAP = 100;          // messages a day across everyone, so a flood can't use up the free KV quota
+const MIN_FILL_MS = 3000;       // people take longer than this to write a message
+const MAX_LINKS = 3;
 
 export default {
   async fetch(req, env) {
@@ -52,6 +58,11 @@ async function route(req, env, url) {
   const m = path.match(/^\/messages\/(msg:[\w-]+)$/);
   if (m && req.method === 'PATCH') return markMessage(req, env, m[1]);
   if (m && req.method === 'DELETE') { await env.KV.delete(m[1]); return json({ ok: true }); }
+  const sp = path.match(/^\/messages\/(msg:[\w-]+)\/spam$/);
+  if (sp && req.method === 'POST') return markSpam(env, sp[1]);
+  if (path === '/blocked' && req.method === 'GET') return listBlocked(env);
+  const bl = path.match(/^\/blocked\/(.+)$/);
+  if (bl && req.method === 'DELETE') { await env.KV.delete('block:' + decodeURIComponent(bl[1]).toLowerCase()); return json({ ok: true }); }
   if (path === '/stats' && req.method === 'GET') return stats(env, url);
   if (path === '/content' && req.method === 'GET') return getContent(env);
   if (path === '/content' && req.method === 'PUT') return putContent(req, env);
@@ -75,15 +86,52 @@ async function contact(req, env, ip) {
   const email = String(b.email || '').trim().slice(0, 200);
   const message = String(b.message || '').trim().slice(0, 5000);
   if (!name || !EMAIL.test(email) || !message) return json({ error: 'Name, a valid email and a message are needed.' }, 400);
-  if (b.company) return json({ ok: true });                       // honeypot
+
+  if (env.TURNSTILE_SECRET) {
+    const form = new FormData();
+    form.append('secret', env.TURNSTILE_SECRET);
+    form.append('response', String(b.turnstile || ''));
+    form.append('remoteip', ip);
+    const v = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form }).then(r => r.json()).catch(() => ({}));
+    if (!v.success) return json({ error: "Couldn't confirm you're human. Reload the page and try again." }, 403);
+  }
+
+  // quiet drops: answer like a success so bots learn nothing, but don't store or email it
+  const drop = () => json({ ok: true, deliver: false });
+  if (b.company) return drop();                                               // honeypot
+  if (typeof b.elapsed === 'number' && b.elapsed < MIN_FILL_MS) return drop(); // filled in faster than a person could
+  if ((message.match(/https?:\/\/|www\./gi) || []).length > MAX_LINKS) return drop();
+  if (/<a\s+href|\[url=/i.test(message)) return drop();                       // HTML or BBCode links: link spam
+  if (await env.KV.get('block:' + email.toLowerCase())) return drop();
+
   const sent = +(await env.KV.get('rl:' + ip) || 0);
   if (sent >= 5) return json({ error: 'Too many messages. Try again later.' }, 429);
-  await env.KV.put('rl:' + ip, String(sent + 1), { expirationTtl: 3600 });
+  const dayKey = 'day:' + new Date().toISOString().slice(0, 10);
+  const today = +(await env.KV.get(dayKey) || 0);
+  if (today >= DAILY_CAP) return json({ error: 'The inbox is full for today.' }, 429);
+  await Promise.all([
+    env.KV.put('rl:' + ip, String(sent + 1), { expirationTtl: 3600 }),
+    env.KV.put(dayKey, String(today + 1), { expirationTtl: 2 * 86400 }),
+  ]);
   const at = Date.now();
   // keys sort ascending, so count down from a large number to list the newest first
   const id = `msg:${String(1e13 - at).padStart(13, '0')}-${crypto.randomUUID().slice(0, 8)}`;
   await env.KV.put(id, JSON.stringify({ id, name, email, message, at, read: false, country: req.cf?.country || '' }));
+  return json({ ok: true, deliver: true });
+}
+
+async function markSpam(env, id) {
+  const msg = await env.KV.get(id, 'json');
+  if (!msg) return json({ error: 'Not found.' }, 404);
+  await env.KV.put('block:' + msg.email.toLowerCase(), JSON.stringify({ email: msg.email, name: msg.name, at: Date.now() }));
+  await env.KV.delete(id);
   return json({ ok: true });
+}
+
+async function listBlocked(env) {
+  const list = await env.KV.list({ prefix: 'block:', limit: 500 });
+  const items = await Promise.all(list.keys.map(k => env.KV.get(k.name, 'json')));
+  return json({ blocked: items.filter(Boolean) });
 }
 
 async function listMessages(env) {

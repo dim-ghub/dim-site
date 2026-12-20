@@ -39,6 +39,11 @@ m3e-tab-panel{padding-top:20px}
 .msg .acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .dotnew{width:8px;height:8px;border-radius:50%;background:#fff;align-self:center}
 
+#blocked{margin-top:20px;color:var(--text);font-size:14px}
+#blocked summary{cursor:pointer;padding:6px 0}
+.blk{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.1)}
+.blk b{color:#fff;margin-right:6px}
+
 /* stats */
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:24px}
 .tile{border:1.3px solid var(--line);border-radius:8px;padding:18px 20px}

@@ -330,10 +330,24 @@ $('#root').addEventListener('click', e => {
 
 // ------------------------------------------------------------ contact form: the worker keeps a copy for the admin panel, Web3Forms emails it
 const compose = $('#compose');
+let composeAt = 0, tsWidget = null;
+// Cloudflare Turnstile, only when site.json has a site key (the worker then requires it)
+function turnstile() {
+  const key = SITE?.services?.turnstile;
+  if (!key || tsWidget !== null) return;
+  tsWidget = false;
+  window.onTurnstileLoad = () => { tsWidget = window.turnstile.render('#c-ts', { sitekey: key, theme: 'dark', size: 'flexible' }); };
+  const s = document.createElement('script');
+  s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad';
+  s.async = true;
+  document.head.append(s);
+}
 function openCompose() {
   if (state.phase !== 'live') return;
   state.compose = true;
+  composeAt = composeAt || Date.now();
   compose.hidden = true; void compose.offsetWidth; compose.hidden = false;
+  turnstile();
   render();
   setTimeout(() => $('#c-name').focus?.(), 450);
 }
@@ -376,19 +390,35 @@ async function send() {
   }
   sending = true;
   $('#c-wait').hidden = false; $('#c-send').setAttribute('disabled', '');
-  const jobs = [];
-  if (svc.api) jobs.push(fetch(svc.api.replace(/\/$/, '') + '/contact', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(v),
-  }).then(r => { if (!r.ok) throw new Error(r.status); }));
-  if (svc.web3forms) jobs.push(fetch('https://api.web3forms.com/submit', {
+  const finish = () => { sending = false; $('#c-wait').hidden = true; $('#c-send').removeAttribute('disabled'); };
+  const email = () => fetch('https://api.web3forms.com/submit', {
     method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ access_key: svc.web3forms, subject: `New message from ${v.name} via dim.contact`, from_name: 'dim.contact',
                            name: v.name, email: v.email, replyto: v.email, message: v.message, botcheck: '' }),
-  }).then(r => r.json()).then(j => { if (!j.success) throw new Error(j.message); }));
-  const res = await Promise.allSettled(jobs);
-  sending = false;
-  $('#c-wait').hidden = true; $('#c-send').removeAttribute('disabled');
-  if (res.some(r => r.status === 'fulfilled')) done();
+  }).then(r => r.json()).then(j => { if (!j.success) throw new Error(j.message); });
+  // the worker filters first; the email only goes out for messages it accepted
+  let deliver = !!svc.web3forms, stored = false;
+  if (svc.api) {
+    try {
+      const token = tsWidget ? window.turnstile.getResponse(tsWidget) : undefined;
+      const r = await fetch(svc.api.replace(/\/$/, '') + '/contact', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...v, elapsed: Date.now() - composeAt, turnstile: token }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.status >= 400 && r.status < 500) {
+        finish();
+        if (tsWidget) window.turnstile.reset(tsWidget);
+        return toast(`${j.error || "That didn't send."} You can email ${SITE?.email || 'dim@dim.contact'} instead.`);
+      }
+      if (r.ok) { stored = true; deliver = deliver && j.deliver !== false; }
+      // a 5xx or network failure falls through: the email still goes out
+    } catch {}
+  }
+  let mailed = false;
+  if (deliver) { try { await email(); mailed = true; } catch {} }
+  finish();
+  if (stored || mailed) { composeAt = 0; done(); }
   else toast(`That didn't send. You can email ${SITE?.email || 'dim@dim.contact'} instead.`);
 }
 $('#c-send').addEventListener('click', e => { e.stopPropagation(); send(); });
