@@ -244,7 +244,7 @@ addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, { passiv
 addEventListener('touchend', e => {
   if (touchY == null) return;
   const dy = touchY - e.changedTouches[0].clientY; touchY = null;
-  if (state.phase !== 'live' || Math.abs(dy) < 50) return;
+  if (state.phase !== 'live' || Math.abs(dy) < 50 || dragged) return;
   if (state.focus) return unfocus();
   go(state.stage + (dy > 0 ? 1 : -1));
 }, { passive: true });
@@ -258,15 +258,74 @@ addEventListener('mousemove', e => {
   magnet(e.clientX, e.clientY);
 }, { passive: true });
 document.addEventListener('mouseleave', () => { lastMove = null; magnet(-1e4, -1e4); });
+// the ring animations, with how many seconds of animation equal one full turn and which way they run
 let spinners = null;
+function getSpinners() {
+  if (spinners) return spinners;
+  const groups = [['.orbit-b, .upright-b', 70, 1], ['.orbit-d, .upright-d', 110, -1], ['.spin', 28, 1]];
+  spinners = groups.flatMap(([sel, turn, dir]) =>
+    [...document.querySelectorAll(sel)].flatMap(el => el.getAnimations()).map(anim => ({ anim, turn, dir, period: anim.effect.getComputedTiming().duration / 1000 })));
+  return spinners;
+}
+// turn every ring by an angle (radians, clockwise on screen); each label turns with its ring, so it stays upright
+function rotateRings(rad) {
+  for (const s of getSpinners()) {
+    const ms = rad / (2 * Math.PI) * s.turn * 1000 * s.dir, p = s.period * 1000;
+    const t = (s.anim.currentTime || 0) + ms;
+    s.anim.currentTime = ((t % p) + p) % p + p * 50;     // stay well inside the active phase
+  }
+}
 function flick() {
   if (reduced || state.phase !== 'live') return;
-  spinners = spinners || [...document.querySelectorAll('.orbit, .upright, .spin')].flatMap(el => el.getAnimations());
-  const target = 1 + Math.min(speed / 25, 14);     // speed is px moved since the last frame
+  const now = performance.now(), dt = Math.min(.05, (now - (flick.last || now)) / 1000);
+  flick.last = now;
+  // momentum from a drag release, slowed by friction
+  if (!drag && Math.abs(spinVel) > .02) { rotateRings(spinVel * dt); spinVel *= Math.exp(-dt * 1.6); }
+  const target = drag ? 0 : 1 + Math.min(speed / 25, 14);     // speed is px moved since the last frame
   speed = 0;
-  rate += (target - rate) * (target > rate ? .18 : .035);
-  if (Math.abs(rate - (spinners._r || 1)) > .01) { spinners.forEach(a => { a.playbackRate = rate; }); spinners._r = rate; }
+  rate += (target - rate) * (drag ? 1 : target > rate ? .18 : .035);
+  if (Math.abs(rate - (getSpinners()._r ?? 1)) > .01) { getSpinners().forEach(s => { s.anim.playbackRate = rate; }); getSpinners()._r = rate; }
 }
+
+// click and drag to spin the rings; let go to fling them
+let drag = null, spinVel = 0, dragged = false;
+function orbitCentre() {
+  const c = camera(), v = visible();
+  return [(c[0] - v.x0) * v.k, (c[1] - v.y0) * v.k, 560 * c[2] * v.k];
+}
+$('#root').addEventListener('pointerdown', e => {
+  dragged = false;
+  if (state.phase !== 'live' || state.focus || e.button !== 0 || e.target.closest('a, button, m3e-button, m3e-chip, #detail')) return;
+  const [cx, cy, reach] = orbitCentre();
+  if (Math.hypot(e.clientX - cx, e.clientY - cy) > reach) return;
+  const a = Math.atan2(e.clientY - cy, e.clientX - cx);
+  drag = { cx, cy, a, samples: [[performance.now(), 0]], total: 0, id: e.pointerId };
+  spinVel = 0;
+  body.classList.add('spinning');
+});
+addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const a = Math.atan2(e.clientY - drag.cy, e.clientX - drag.cx);
+  let d = a - drag.a;
+  if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI;
+  drag.a = a; drag.total += d;
+  if (!dragged && Math.abs(drag.total) > .03) { dragged = true; $('#root').setPointerCapture?.(e.pointerId); }
+  if (dragged) rotateRings(d);
+  const now = performance.now();
+  drag.samples.push([now, drag.total]);
+  while (drag.samples.length > 2 && now - drag.samples[0][0] > 90) drag.samples.shift();
+});
+function release(e) {
+  if (!drag || (e && e.pointerId !== drag.id)) return;
+  const sm = drag.samples, f = sm[0], l = sm[sm.length - 1], dt = (l[0] - f[0]) / 1000;
+  if (dragged && dt > 0 && performance.now() - l[0] < 80) spinVel = Math.max(-40, Math.min(40, (l[1] - f[1]) / dt));
+  drag = null;
+  body.classList.remove('spinning');
+}
+addEventListener('pointerup', release);
+addEventListener('pointercancel', release);
+// a drag is not a click: don't zoom into a planet or close details after spinning
+addEventListener('click', e => { if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; } }, true);
 
 // magnetic controls: buttons and chips lean towards the cursor as it comes near
 const MAGNET_R = 110, PULL = .28;
