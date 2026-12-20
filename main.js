@@ -87,6 +87,55 @@ async function m3eShapes() {
 }
 
 const canvas = $('#field'), ctx = canvas.getContext('2d');
+const trailCanvas = $('#trail'), tctx = trailCanvas.getContext('2d');
+const trail = [], sparks = [];
+const TRAIL_MS = 260, SPARK_MS = 750, SPARK_GAP = 16;
+let lastSpark = null;
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch' || reduced) return;
+  const now = performance.now();
+  trail.push([e.clientX, e.clientY, now]);
+  if (!lastSpark) lastSpark = [e.clientX, e.clientY];
+  let gap = Math.hypot(e.clientX - lastSpark[0], e.clientY - lastSpark[1]);
+  while (gap >= SPARK_GAP && sparks.length < 160) {
+    const f = SPARK_GAP / gap;
+    lastSpark = [lastSpark[0] + (e.clientX - lastSpark[0]) * f, lastSpark[1] + (e.clientY - lastSpark[1]) * f];
+    const a = Math.random() * Math.PI * 2, v = 8 + Math.random() * 18;
+    sparks.push({ x: lastSpark[0], y: lastSpark[1], vx: Math.cos(a) * v, vy: Math.sin(a) * v, born: now, size: .45 + Math.random() * .4, phase: Math.random() });
+    gap -= SPARK_GAP;
+  }
+}, { passive: true });
+document.addEventListener('mouseleave', () => { trail.length = 0; lastSpark = null; });
+let trailDirty = false;
+function drawTrail(now) {
+  while (trail.length && now - trail[0][2] > TRAIL_MS) trail.shift();
+  while (sparks.length && now - sparks[0].born > SPARK_MS) sparks.shift();
+  if (!trail.length && !sparks.length) {
+    if (trailDirty) { tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, trailCanvas.width, trailCanvas.height); trailDirty = false; }
+    return;
+  }
+  trailDirty = true;
+  tctx.setTransform(1, 0, 0, 1, 0, 0);
+  tctx.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
+  tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // the streak: segments thin out and fade towards the tail
+  tctx.lineCap = 'round'; tctx.strokeStyle = '#fff';
+  for (let i = 1; i < trail.length; i++) {
+    const life = 1 - (now - trail[i][2]) / TRAIL_MS;
+    tctx.globalAlpha = life * .7; tctx.lineWidth = .5 + life * 2.2;
+    tctx.beginPath(); tctx.moveTo(trail[i - 1][0], trail[i - 1][1]); tctx.lineTo(trail[i][0], trail[i][1]); tctx.stroke();
+  }
+  // shed shapes: drift outward, morph through the M3E shapes, shrink and fade
+  tctx.fillStyle = '#fff';
+  for (const s of sparks) {
+    const age = (now - s.born) / SPARK_MS, k = 1 - ease(age), dt = (now - s.born) / 1000;
+    const [path] = frames[Math.floor((s.phase + age) * FRAMES) % FRAMES];
+    tctx.globalAlpha = .85 * k;
+    const sc = s.size * k * .5;
+    tctx.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * (s.x + s.vx * dt), dpr * (s.y + s.vy * dt));
+    tctx.fill(path);
+  }
+}
 const dots = [];
 for (let y = 20; y < VIEW_H; y += 40) for (let x = 20; x < VIEW_W; x += 40) dots.push({ x, y, off: 0 });
 let rippleKey = '';
@@ -94,14 +143,13 @@ function ripple(ox, oy) {
   const key = Math.round(ox) + ',' + Math.round(oy);
   if (key === rippleKey) return;
   rippleKey = key;
-  // waves travel inward, towards the centre of the orbit
+  // waves travel outward from the centre of the orbit
   for (const d of dots) d.off = (Math.hypot(d.x - ox, d.y - oy) / 90) % CYCLE;
 }
 let dpr = 1;
 function sizeCanvas() {
   dpr = Math.min(2, devicePixelRatio || 1);
-  canvas.width = Math.round(innerWidth * dpr);
-  canvas.height = Math.round(innerHeight * dpr);
+  for (const c of [canvas, trailCanvas]) { c.width = Math.round(innerWidth * dpr); c.height = Math.round(innerHeight * dpr); }
 }
 function drawField(now) {
   if (state.phase === 'live' || reduced) {
@@ -112,7 +160,7 @@ function drawField(now) {
     for (const d of dots) {
       const px = (d.x - v.x0) * k, py = (d.y - v.y0) * k;
       if (px < -20 || py < -20 || px > canvas.width + 20 || py > canvas.height + 20) continue;
-      const t = ((time + d.off) % CYCLE) / CYCLE;
+      const t = (((time - d.off) % CYCLE) + CYCLE) % CYCLE / CYCLE;
       const [path, sc, a] = frames[Math.floor(t * FRAMES) % FRAMES];
       ctx.globalAlpha = a;
       ctx.setTransform(k * sc, 0, 0, k * sc, px, py);
@@ -120,6 +168,7 @@ function drawField(now) {
     }
   }
   flick();
+  if (state.phase === 'live') drawTrail(now);
   if (!reduced) requestAnimationFrame(drawField);
 }
 

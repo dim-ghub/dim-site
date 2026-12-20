@@ -11,6 +11,7 @@ button{font:inherit;color:inherit}
 .spinning{user-select:none}
 #field,#scene,#par{position:absolute;inset:0;width:100%;height:100%}
 #field{display:block}
+#trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 .stage m3e-button,.stage m3e-chip,#detail m3e-button{transition:translate .45s var(--ease)}
 text{font-family:var(--font)}
 
