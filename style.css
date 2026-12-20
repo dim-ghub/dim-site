@@ -7,7 +7,7 @@ button{font:inherit;color:inherit}
 #root{position:fixed;inset:0;overflow:hidden}
 #field,#scene,#par{position:absolute;inset:0;width:100%;height:100%}
 #field{display:block}
-#par{will-change:transform}
+.stage m3e-button,.stage m3e-chip,#detail m3e-button{transition:translate .45s var(--ease)}
 text{font-family:var(--font)}
 
 @keyframes turn{to{transform:rotate(360deg)}}
@@ -24,7 +24,6 @@ text{font-family:var(--font)}
 
 /* orrery and camera */
 #cam{transition:transform 1.3s var(--ease)}
-#par{transition:transform .6s var(--ease)}
 .sys{opacity:0;transform:scale(.82);transform-origin:0 0;transition:opacity 1.2s var(--ease),transform 1.4s var(--ease)}
 .phase-live .sys{opacity:1;transform:none}
 .spin{transform-origin:0 0;animation:spin 14s linear infinite}

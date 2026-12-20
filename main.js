@@ -5,7 +5,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const VIEW_W = 1440, VIEW_H = 900, STAGES = 3;
 
 const state = { phase: 'gate', stage: 0, focus: null, mx: 0, my: 0, inside: false };
-const cam = $('#cam'), par = $('#par');
+const cam = $('#cam');
 
 // ------------------------------------------------------------ geometry: the visible part of the 1440x900 view
 function visible() {
@@ -119,14 +119,11 @@ function drawField(now) {
       ctx.fill(path);
     }
   }
+  flick();
   if (!reduced) requestAnimationFrame(drawField);
 }
 
 // ------------------------------------------------------------ render
-function parallax() {
-  if (!state.inside || state.focus || state.phase !== 'live' || reduced) return [0, 0];
-  return [(state.mx - innerWidth / 2) * -0.025, (state.my - innerHeight / 2) * -0.025];
-}
 function camera() {
   const v = visible();
   if (state.focus) {
@@ -141,7 +138,6 @@ function render() {
   const c = camera();
   cam.style.transform = `translate(${c[0].toFixed(1)}px, ${c[1].toFixed(1)}px) scale(${c[2]})`;
   ripple(c[0], c[1]);
-  renderParallax();
   const f = state.focus;
   body.classList.toggle('labels', state.phase === 'live' && state.stage === 0 && !f);
   body.classList.toggle('focused', !!f);
@@ -149,12 +145,6 @@ function render() {
   $('#ring-d').style.opacity = f ? (f.ring === 'd' ? 1 : .2) : 1;
   document.querySelectorAll('.stage').forEach(el => el.classList.toggle('on', state.phase === 'live' && !f && +el.dataset.stage === state.stage));
 }
-let parRaf = 0;
-function renderParallax() {
-  const p = parallax();
-  par.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`;
-}
-
 // ------------------------------------------------------------ intro: press any key, the avatar plays once, the orrery assembles
 function setPhase(p) {
   state.phase = p;
@@ -201,9 +191,9 @@ function focusOn(node) {
   const name = node.dataset.name, d = window.DETAILS[name];
   const b = node.querySelector('.dot').getBoundingClientRect();
   const v = toView(b.left + b.width / 2, b.top + b.height / 2);
-  const c = camera(), p = parallax();
+  const c = camera();
   // the planet's position inside the orrery, so the camera can fly to it
-  state.focus = { name, ring: node.closest('.ring').id.slice(-1), lx: (v.x - c[0]) / c[2] - p[0], ly: (v.y - c[1]) / c[2] - p[1] };
+  state.focus = { name, ring: node.closest('.ring').id.slice(-1), lx: (v.x - c[0]) / c[2], ly: (v.y - c[1]) / c[2] };
   $('#halo').setAttribute('transform', `translate(${state.focus.lx.toFixed(1)} ${state.focus.ly.toFixed(1)})`);
   $('#d-kind').textContent = d.kind;
   $('#d-name').textContent = d.name;
@@ -259,12 +249,36 @@ addEventListener('touchend', e => {
   go(state.stage + (dy > 0 ? 1 : -1));
 }, { passive: true });
 
-// the orrery drifts a little against the mouse
+// ------------------------------------------------------------ mouse effects
+// orbit flick: fast mouse movement spins the rings faster, then they ease back to their normal speed
+let speed = 0, rate = 1, lastMove = null;
 addEventListener('mousemove', e => {
-  state.mx = e.clientX; state.my = e.clientY; state.inside = true;
-  if (!parRaf) parRaf = requestAnimationFrame(() => { parRaf = 0; renderParallax(); });
-});
-document.addEventListener('mouseleave', () => { state.inside = false; renderParallax(); });
+  if (lastMove) speed += Math.hypot(e.clientX - lastMove[0], e.clientY - lastMove[1]);
+  lastMove = [e.clientX, e.clientY];
+  magnet(e.clientX, e.clientY);
+}, { passive: true });
+document.addEventListener('mouseleave', () => { lastMove = null; magnet(-1e4, -1e4); });
+let spinners = null;
+function flick() {
+  if (reduced || state.phase !== 'live') return;
+  spinners = spinners || [...document.querySelectorAll('.orbit, .upright, .spin')].flatMap(el => el.getAnimations());
+  const target = 1 + Math.min(speed / 25, 14);     // speed is px moved since the last frame
+  speed = 0;
+  rate += (target - rate) * (target > rate ? .18 : .035);
+  if (Math.abs(rate - (spinners._r || 1)) > .01) { spinners.forEach(a => { a.playbackRate = rate; }); spinners._r = rate; }
+}
+
+// magnetic controls: buttons and chips lean towards the cursor as it comes near
+const MAGNET_R = 110, PULL = .28;
+function magnet(x, y) {
+  for (const el of document.querySelectorAll('.stage.on m3e-button, .stage.on m3e-chip, #detail:not([hidden]) m3e-button')) {
+    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const dx = x - cx, dy = y - cy, reach = MAGNET_R + Math.max(r.width, r.height) / 2;
+    const d = Math.hypot(dx, dy);
+    el.style.translate = d < reach && !reduced ? `${(dx * PULL * (1 - d / reach)).toFixed(1)}px ${(dy * PULL * (1 - d / reach)).toFixed(1)}px` : '0 0';
+  }
+}
+
 let rt;
 addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { sizeCanvas(); render(); if (reduced) drawField(0); }, 120); });
 
