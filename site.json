@@ -128,7 +128,7 @@
   ],
   "services": {
     "api": "https://dim-contact-api.dim-ghub.workers.dev",
-    "web3forms": "",
+    "web3forms": "bd1f7be9-bf98-4eb4-83a1-a22c487959a7",
     "goatcounter": "dimgoat"
   }
 }
