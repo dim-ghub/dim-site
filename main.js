@@ -1,97 +1,276 @@
-// DiM — the README's line-art pieces (profile/build.py), drawn live in the page.
-const NS = 'http://www.w3.org/2000/svg';
-const LOGIN = 'dim-ghub';
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const f1 = n => n.toFixed(1);
+// dim.contact: intro gate, orrery camera, planet zoom, ripple field and live GitHub numbers
+const $ = (s, r = document) => r.querySelector(s);
+const body = document.body;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const VIEW_W = 1440, VIEW_H = 900, STAGES = 3;
 
-// Material 3 Expressive shapes as polar curves: [lobes, depth, sharpness]
-const SHAPES = { cookie4: [4, .09, 1], cookie12: [12, .04, 1], sunny: [8, .09, .6], clover4: [4, .22, 1], circle: [1, 0, 1] };
-function blob(cx, cy, R, name, steps = 48, nd = 1) {
-  const [n, k, sharp] = SHAPES[name];
-  const pts = [];
-  for (let i = 0; i < steps; i++) {
-    const t = 2 * Math.PI * i / steps;
-    let c = Math.cos(n * t);
-    c = Math.sign(c) * Math.abs(c) ** sharp;
-    const r = R * (1 + k * c);
-    pts.push(`${(cx + r * Math.cos(t)).toFixed(nd)},${(cy + r * Math.sin(t)).toFixed(nd)}`);
+const state = { phase: 'gate', stage: 0, focus: null, mx: 0, my: 0, inside: false };
+const cam = $('#cam'), par = $('#par');
+
+// ------------------------------------------------------------ geometry: the visible part of the 1440x900 view
+function visible() {
+  const w = innerWidth, h = innerHeight, k = Math.max(w / VIEW_W, h / VIEW_H);
+  const vw = w / k, vh = h / k;
+  return { k, x0: (VIEW_W - vw) / 2, y0: (VIEW_H - vh) / 2, w: vw, h: vh, narrow: w < 860 };
+}
+function toView(clientX, clientY) {
+  const v = visible();
+  return { x: v.x0 + clientX / v.k, y: v.y0 + clientY / v.k };
+}
+
+// where the orrery sits for each stage: centre x, centre y and scale
+function camFor(stage) {
+  const v = visible(), cx = v.x0 + v.w / 2;
+  if (v.narrow) {
+    const s = Math.min(1, v.w / 1000, v.h / 900);
+    return [[cx, v.y0 + v.h * .5, s * 1.1], [cx, v.y0 + v.h * .2, s * .55], [cx, v.y0 + v.h * .24, s * .5]][stage];
   }
-  return 'M' + pts.join(' ') + 'Z';
+  return [[v.x0 + v.w * .53, v.y0 + v.h * .52, Math.min(1, v.h / 900)],
+          [v.x0 + v.w * .76, v.y0 + v.h * .5, .78],
+          [cx, v.y0 + v.h * .32, .5]][stage];
 }
 
-// ------------------------------------------------------------ banner: rings and star trails around the avatar
-function sky() {
-  const el = document.getElementById('sky');
-  const AX = 92.6, AY = 240;
-  const radii = [112, 146, 184, 226, 272, 322, 376, 434, 496, 562, 632, 708, 790];
-  let rings = '', trails = '';
-  radii.forEach((r, i) => {
-    rings += `<circle cx="${AX}" cy="${AY}" r="${r}" fill="none" stroke="#fff" stroke-width="1.05" opacity=".32"/>`;
-    const phi = (190 + (i * 47.3) % 160) * Math.PI / 180;
-    const tr = (22 + 10 * (i % 2)) / r, sr = 1.9 + .5 * (i % 3);
-    for (const p of [phi, phi + Math.PI]) {
-      const x = AX + r * Math.cos(p), y = AY + r * Math.sin(p);
-      const x0 = AX + r * Math.cos(p - tr), y0 = AY + r * Math.sin(p - tr);
-      trails += `<path d="M${f1(x0)},${f1(y0)} A${r},${r} 0 0 1 ${f1(x)},${f1(y)}" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".75"/>`
-              + `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(sr)}" fill="#fff"/>`;
+// ------------------------------------------------------------ ripple field: M3E shapes drawn on a canvas
+// m3e-shape stores each shape as a normalised clip-path polygon (every shape has the same point count, so they morph).
+// The field reads those polygons back from the library and draws ~800 morphing dots per frame on one canvas.
+const MORPH = ['circle', '12-sided-cookie', 'sunny', '12-sided-cookie', 'circle'];
+const CYCLE = 4, FRAMES = 64;
+function bezier(p1x, p1y, p2x, p2y) {
+  const cx = 3 * p1x, bx = 3 * (p2x - p1x) - cx, ax = 1 - cx - bx, cy = 3 * p1y, by = 3 * (p2y - p1y) - cy, ay = 1 - cy - by;
+  const X = t => ((ax * t + bx) * t + cx) * t, Y = t => ((ay * t + by) * t + cy) * t, dX = t => (3 * ax * t + 2 * bx) * t + cx;
+  return x => { let t = x; for (let i = 0; i < 8; i++) { const d = dX(t); if (Math.abs(d) < 1e-6) break; t -= (X(t) - x) / d; } return Y(Math.min(1, Math.max(0, t))); };
+}
+const ease = bezier(.2, 0, 0, 1);
+let frames = null;     // per animation frame: [Path2D, scale, alpha]
+function buildFrames(shapes) {
+  frames = [];
+  for (let f = 0; f < FRAMES; f++) {
+    const t = f / FRAMES;
+    const seg = Math.min(3, Math.floor(t * 4)), u = ease(t * 4 - seg);
+    const A = shapes[MORPH[seg]], B = shapes[MORPH[seg + 1]];
+    const path = new Path2D();
+    for (let i = 0; i < A.length; i++) {
+      const x = A[i][0] + (B[i][0] - A[i][0]) * u, y = A[i][1] + (B[i][1] - A[i][1]) * u;
+      i ? path.lineTo(x, y) : path.moveTo(x, y);
     }
-  });
-  const spin = calm ? '' : `<animateTransform attributeName="transform" type="rotate" from="0 ${AX} ${AY}" to="180 ${AX} ${AY}" dur="14s" repeatCount="indefinite"/>`;
-  el.innerHTML = rings + `<g>${trails}${spin}</g>`
-    + `<circle cx="${AX}" cy="${AY}" r="87" fill="none" stroke="#fff" stroke-width="2.1"/>`;
+    path.closePath();
+    const half = t < .5 ? ease(t * 2) : 1 - ease(t * 2 - 1);
+    frames.push([path, .24 + .28 * half, .3 + .6 * half]);
+  }
 }
+function circlePoints(n) { return Array.from({ length: n }, (_, i) => [10 * Math.cos(2 * Math.PI * i / n), 10 * Math.sin(2 * Math.PI * i / n)]); }
+buildFrames({ circle: circlePoints(60), '12-sided-cookie': circlePoints(60), sunny: circlePoints(60) });   // until M3E has loaded
 
-// ------------------------------------------------------------ divider: a ripple of morphing dots
-function dividers() {
-  const seq = ['circle', 'cookie12', 'sunny', 'cookie12', 'circle'].map(n => blob(0, 0, 10, n));
-  const dv = seq.join(';'), T = 3.2, ks = Array(4).fill('.2 0 0 1').join(';');
-  document.querySelectorAll('.divider').forEach(host => {
-    const w = host.clientWidth || 840;
-    const N = Math.max(8, Math.round(w / 20));
-    const step = w / N;
-    let dots = '';
-    for (let i = 0; i < N; i++) {
-      const b = (-(N - i) * 0.11).toFixed(2);
-      const anim = calm ? '' :
-        `<animate attributeName="d" values="${dv}" dur="${T}s" begin="${b}s" repeatCount="indefinite" calcMode="spline" keySplines="${ks}"/>`
-        + `<animateTransform attributeName="transform" type="scale" values=".2;.4;.65;.4;.2" dur="${T}s" begin="${b}s" repeatCount="indefinite" calcMode="spline" keySplines="${ks}"/>`
-        + `<animate attributeName="opacity" values=".25;.6;1;.6;.25" dur="${T}s" begin="${b}s" repeatCount="indefinite"/>`;
-      dots += `<g transform="translate(${f1(step / 2 + i * step)} 14)"><path d="${seq[0]}" fill="currentColor" transform="scale(${calm ? .35 : .2})" opacity="${calm ? .5 : .25}">${anim}</path></g>`;
+async function m3eShapes() {
+  try {
+    await customElements.whenDefined('m3e-shape');
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-200px;top:0;visibility:hidden';
+    host.innerHTML = [...new Set(MORPH)].map(n => `<m3e-shape name="${n}"></m3e-shape>`).join('');
+    document.body.append(host);
+    const els = [...host.children];
+    await Promise.all(els.map(e => e.updateComplete));
+    const shapes = {};
+    for (const el of els) {
+      const cp = getComputedStyle(el.shadowRoot.querySelector('.wrapper')).clipPath;
+      const pts = [...cp.matchAll(/(-?[\d.]+)%\s+(-?[\d.]+)%/g)].map(m => [m[1] / 5 - 10, m[2] / 5 - 10]);
+      if (pts.length < 12) throw new Error('no polygon');
+      const step = Math.max(1, Math.floor(pts.length / 60));      // 300 points is more than a small dot needs
+      shapes[el.getAttribute('name')] = pts.filter((_, i) => i % step === 0);
     }
-    host.innerHTML = `<svg viewBox="0 0 ${w} 28" width="${w}" height="28">${dots}</svg>`;
-  });
+    host.remove();
+    const n = Math.min(...Object.values(shapes).map(p => p.length));
+    for (const k in shapes) shapes[k] = shapes[k].slice(0, n);
+    buildFrames(shapes);
+    body.classList.add('m3e-shapes');
+  } catch (e) { /* the dots stay as plain circles */ }
 }
 
-// ------------------------------------------------------------ section glyphs
-function glyphs() {
-  document.querySelectorAll('.glyph').forEach(el => {
-    el.innerHTML = `<path d="${blob(11, 20, 8.5, el.dataset.glyph, 96)}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>`;
-  });
+const canvas = $('#field'), ctx = canvas.getContext('2d');
+const dots = [];
+for (let y = 20; y < VIEW_H; y += 40) for (let x = 20; x < VIEW_W; x += 40) dots.push({ x, y, off: 0 });
+let rippleKey = '';
+function ripple(ox, oy) {
+  const key = Math.round(ox) + ',' + Math.round(oy);
+  if (key === rippleKey) return;
+  rippleKey = key;
+  // waves travel inward, towards the centre of the orbit
+  for (const d of dots) d.off = (Math.hypot(d.x - ox, d.y - oy) / 90) % CYCLE;
 }
-
-// ------------------------------------------------------------ stats: M3 wavy progress bars
-function waves() {
-  const F = 16, T = 1.6, x0 = 2, x1 = 118, y = 8;
-  const frame = ph => {
-    const pts = [];
-    for (let j = 0; j <= x1 - x0; j += 2) {
-      const u = j / (x1 - x0), amp = 4 * Math.min(1, u * 6, (1 - u) * 6);
-      pts.push(`${x0 + j},${f1(y + amp * Math.sin(j / 7 + ph))}`);
+let dpr = 1;
+function sizeCanvas() {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  canvas.width = Math.round(innerWidth * dpr);
+  canvas.height = Math.round(innerHeight * dpr);
+}
+function drawField(now) {
+  if (state.phase === 'live' || reduced) {
+    const v = visible(), k = v.k * dpr, time = reduced ? 1 : now / 1000;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#fff';
+    for (const d of dots) {
+      const px = (d.x - v.x0) * k, py = (d.y - v.y0) * k;
+      if (px < -20 || py < -20 || px > canvas.width + 20 || py > canvas.height + 20) continue;
+      const t = ((time + d.off) % CYCLE) / CYCLE;
+      const [path, sc, a] = frames[Math.floor(t * FRAMES) % FRAMES];
+      ctx.globalAlpha = a;
+      ctx.setTransform(k * sc, 0, 0, k * sc, px, py);
+      ctx.fill(path);
     }
-    return 'M' + pts.join(' ');
-  };
-  const frames = Array.from({ length: F + 1 }, (_, j) => frame(2 * Math.PI * j / F));
-  const anim = calm ? '' : `<animate attributeName="d" values="${frames.join(';')}" dur="${T}s" repeatCount="indefinite"/>`;
-  document.querySelectorAll('.wave').forEach(el => {
-    el.innerHTML = `<path d="${frames[0]}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${anim}</path>`
-      + `<line x1="${x1 + 14}" y1="${y}" x2="168" y2="${y}" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".22"/>`
-      + `<circle cx="168" cy="${y}" r="2.2" fill="currentColor"/>`;
-  });
+  }
+  if (!reduced) requestAnimationFrame(drawField);
 }
+
+// ------------------------------------------------------------ render
+function parallax() {
+  if (!state.inside || state.focus || state.phase !== 'live' || reduced) return [0, 0];
+  return [(state.mx - innerWidth / 2) * -0.025, (state.my - innerHeight / 2) * -0.025];
+}
+function camera() {
+  const v = visible();
+  if (state.focus) {
+    const fs = v.narrow ? 1.7 : 2.4;
+    const tx = v.narrow ? v.x0 + v.w / 2 : v.x0 + v.w * .28, ty = v.narrow ? v.y0 + v.h * .24 : v.y0 + v.h / 2;
+    return [tx - fs * state.focus.lx, ty - fs * state.focus.ly, fs];
+  }
+  if (state.phase !== 'live') return [v.x0 + v.w / 2, v.y0 + v.h / 2, Math.min(2.6, v.h / 340, v.w / 300)];
+  return camFor(state.stage);
+}
+function render() {
+  const c = camera();
+  cam.style.transform = `translate(${c[0].toFixed(1)}px, ${c[1].toFixed(1)}px) scale(${c[2]})`;
+  ripple(c[0], c[1]);
+  renderParallax();
+  const f = state.focus;
+  body.classList.toggle('labels', state.phase === 'live' && state.stage === 0 && !f);
+  body.classList.toggle('focused', !!f);
+  $('#ring-b').style.opacity = f ? (f.ring === 'b' ? 1 : .2) : 1;
+  $('#ring-d').style.opacity = f ? (f.ring === 'd' ? 1 : .2) : 1;
+  document.querySelectorAll('.stage').forEach(el => el.classList.toggle('on', state.phase === 'live' && !f && +el.dataset.stage === state.stage));
+}
+let parRaf = 0;
+function renderParallax() {
+  const p = parallax();
+  par.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`;
+}
+
+// ------------------------------------------------------------ intro: press any key, the avatar plays once, the orrery assembles
+function setPhase(p) {
+  state.phase = p;
+  body.className = body.className.replace(/phase-\w+/, 'phase-' + p);
+  render();
+}
+let entered = false;
+function enter() {
+  if (entered) return;
+  entered = true;
+  setPhase('fade');
+  const img = new Image();
+  // a fresh URL each visit, so the GIF starts from its first (black) frame
+  img.src = 'assets/avatar-reveal.gif?v=' + Date.now();
+  const loaded = img.decode().catch(() => {});
+  setTimeout(async () => {
+    let settled = false;
+    const settle = () => { if (!settled) { settled = true; setPhase('live'); $('#gate').remove(); } };
+    const safety = setTimeout(settle, 7000);
+    await loaded;
+    clearTimeout(safety);
+    $('#av-once').setAttribute('href', img.src);
+    setPhase('play');
+    setTimeout(settle, reduced ? 300 : 2500);
+  }, 650);
+}
+$('#gate').addEventListener('click', enter);
+
+// ------------------------------------------------------------ stages and planets
+function go(i) {
+  state.stage = (i + STAGES) % STAGES;
+  state.focus = null;
+  $('#detail').hidden = true;
+  render();
+}
+function unfocus() {
+  if (!state.focus) return;
+  state.focus = null;
+  $('#detail').hidden = true;
+  render();
+}
+function focusOn(node) {
+  if (state.phase !== 'live') return;
+  const name = node.dataset.name, d = window.DETAILS[name];
+  const b = node.querySelector('.dot').getBoundingClientRect();
+  const v = toView(b.left + b.width / 2, b.top + b.height / 2);
+  const c = camera(), p = parallax();
+  // the planet's position inside the orrery, so the camera can fly to it
+  state.focus = { name, ring: node.closest('.ring').id.slice(-1), lx: (v.x - c[0]) / c[2] - p[0], ly: (v.y - c[1]) / c[2] - p[1] };
+  $('#halo').setAttribute('transform', `translate(${state.focus.lx.toFixed(1)} ${state.focus.ly.toFixed(1)})`);
+  $('#d-kind').textContent = d.kind;
+  $('#d-name').textContent = d.name;
+  $('#d-desc').textContent = d.desc;
+  $('#d-lang').textContent = d.lang;
+  $('#d-stars').textContent = d.stars != null ? d.stars.toLocaleString('en-US') : '–';
+  $('#d-forks').textContent = d.forks != null ? d.forks.toLocaleString('en-US') : '–';
+  $('#d-meta').textContent = [d.note, d.upd ? 'Updated ' + d.upd : ''].filter(Boolean).join('  ·  ');
+  const link = $('#d-link');
+  link.setAttribute('href', d.href);
+  link.textContent = d.repo ? 'Open on GitHub' : 'Join the server';
+  const det = $('#detail');
+  det.hidden = true; void det.offsetWidth; det.hidden = false;   // replay the rise animations
+  render();
+}
+document.querySelectorAll('.node').forEach(n => {
+  n.addEventListener('click', e => { e.stopPropagation(); focusOn(n); });
+  n.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); focusOn(n); } });
+});
+$('#d-back').addEventListener('click', e => { e.stopPropagation(); unfocus(); });
+$('#root').addEventListener('click', e => {
+  if (state.phase === 'gate') return enter();
+  if (e.target.closest('a, button, m3e-button, m3e-chip, #detail, .node')) return;
+  unfocus();
+});
+
+// keyboard, wheel and swipe travel between stages
+const interactive = el => el && el.closest && el.closest('a, button, m3e-button, .node, input, textarea');
+addEventListener('keydown', e => {
+  if (state.phase === 'gate') { if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); enter(); } return; }
+  if (state.phase !== 'live') return;
+  if (e.key === 'Escape') return unfocus();
+  if (state.focus) return;
+  if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key) || (e.key === ' ' && !interactive(e.target))) { e.preventDefault(); go(state.stage + 1); }
+  if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); go(state.stage - 1); }
+});
+let wheelAt = 0;
+addEventListener('wheel', e => {
+  if (state.phase !== 'live') return;
+  const now = Date.now();
+  if (Math.abs(e.deltaY) < 8 || now - wheelAt < 900) return;
+  wheelAt = now;
+  if (state.focus) return unfocus();
+  go(state.stage + (e.deltaY > 0 ? 1 : -1));
+}, { passive: true });
+let touchY = null;
+addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, { passive: true });
+addEventListener('touchend', e => {
+  if (touchY == null) return;
+  const dy = touchY - e.changedTouches[0].clientY; touchY = null;
+  if (state.phase !== 'live' || Math.abs(dy) < 50) return;
+  if (state.focus) return unfocus();
+  go(state.stage + (dy > 0 ? 1 : -1));
+}, { passive: true });
+
+// the orrery drifts a little against the mouse
+addEventListener('mousemove', e => {
+  state.mx = e.clientX; state.my = e.clientY; state.inside = true;
+  if (!parRaf) parRaf = requestAnimationFrame(() => { parRaf = 0; renderParallax(); });
+});
+document.addEventListener('mouseleave', () => { state.inside = false; renderParallax(); });
+let rt;
+addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { sizeCanvas(); render(); if (reduced) drawField(0); }, 120); });
 
 // ------------------------------------------------------------ live GitHub numbers (cached for an hour)
 async function live() {
-  const KEY = 'dim-gh-v1', HOUR = 36e5;
+  const KEY = 'dim-gh-v2', HOUR = 36e5, LOGIN = 'dim-ghub';
   let data;
   try {
     const c = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -101,35 +280,33 @@ async function live() {
     const get = p => fetch('https://api.github.com/' + p, { headers: { Accept: 'application/vnd.github+json' } })
       .then(r => r.ok ? r.json() : Promise.reject(r.status));
     try {
-      const extra = [...document.querySelectorAll('[data-repo]')].map(a => a.dataset.repo).filter(r => !r.startsWith(LOGIN + '/'));
+      const extra = Object.values(window.DETAILS).map(d => d.repo).filter(r => r && !r.startsWith(LOGIN + '/'));
       const [user, repos, ...others] = await Promise.all([
-        get(`users/${LOGIN}`),
-        get(`users/${LOGIN}/repos?type=owner&per_page=100`),
-        ...extra.map(r => get(`repos/${r}`)),
+        get(`users/${LOGIN}`), get(`users/${LOGIN}/repos?type=owner&per_page=100`), ...extra.map(r => get(`repos/${r}`)),
       ]);
-      const stars = {};
-      repos.forEach(r => { stars[r.full_name] = r.stargazers_count; });
-      others.forEach(r => { stars[r.full_name] = r.stargazers_count; });
-      data = {
-        repos: user.public_repos,
-        followers: user.followers,
-        stars: repos.filter(r => !r.fork).reduce((s, r) => s + r.stargazers_count, 0),
-        repoStars: stars,
-      };
+      const repo = {};
+      [...repos, ...others].forEach(r => { repo[r.full_name] = { stars: r.stargazers_count, forks: r.forks_count }; });
+      data = { repos: user.public_repos, followers: user.followers,
+               stars: repos.filter(r => !r.fork).reduce((s, r) => s + r.stargazers_count, 0), repo };
       localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), data }));
-    } catch { return; }              // offline or rate limited: keep the numbers baked into the page
+    } catch { return; }            // offline or rate limited: keep the numbers baked into the page
   }
   for (const k of ['repos', 'followers', 'stars']) {
     const el = document.querySelector(`[data-stat="${k}"]`);
     if (el && data[k] != null) el.textContent = data[k].toLocaleString('en-US');
   }
-  document.querySelectorAll('[data-repo]').forEach(a => {
-    const s = data.repoStars[a.dataset.repo];
-    const el = a.querySelector('.stars');
-    if (el && s != null) el.textContent = `${s.toLocaleString('en-US')} ★`;
+  for (const d of Object.values(window.DETAILS)) {
+    const r = d.repo && data.repo[d.repo];
+    if (r) { d.stars = r.stars; d.forks = r.forks; }
+  }
+  document.querySelectorAll('.stars[data-repo]').forEach(t => {
+    const r = data.repo[t.dataset.repo];
+    if (r) t.textContent = `  ${r.stars}★`;
   });
 }
 
-sky(); glyphs(); waves(); dividers(); live();
-let rt;
-addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(dividers, 150); });
+sizeCanvas();
+render();
+requestAnimationFrame(drawField);
+m3eShapes().then(() => { if (reduced) drawField(0); });
+live();

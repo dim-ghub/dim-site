@@ -1,7 +1,28 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Not found · DiM</title>
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"></head>
-<body><main class="page" style="min-height:80vh;justify-content:center;align-items:center;text-align:center">
-<h1 style="font-size:64px;margin:0">404</h1><p class="tagline">Nothing out here but star trails.</p>
-<nav class="buttons" style="justify-content:center"><a class="pill filled" href="/">Back to dim.contact</a></nav>
-</main></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Not found · DiM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;700&display=swap">
+<style>
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:'Google Sans Flex','Google Sans',system-ui,sans-serif}
+main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center}
+h1{margin:0;font-size:96px;font-weight:700;letter-spacing:-.03em}
+a{display:inline-flex;align-items:center;height:52px;padding:0 26px;border-radius:999px;background:#fff;color:#000;font-size:17px;font-weight:600;text-decoration:none;transition:border-radius .35s cubic-bezier(.2,0,0,1)}
+a:hover,a:focus-visible{border-radius:14px;outline:none}
+</style>
+</head>
+<body>
+<main>
+<h1>404</h1>
+<a id="home" href="/">Back to DiM</a>
+</main>
+<script>
+// works both at dim.contact and under the temporary /dim-site/ path
+if (location.pathname.startsWith('/dim-site/')) document.getElementById('home').href = '/dim-site/';
+</script>
+</body>
+</html>
