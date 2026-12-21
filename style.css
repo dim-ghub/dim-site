@@ -106,6 +106,9 @@ body{background:#000!important}
 
 /* contact: email + compose, and the message panel */
 .mailrow{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#fine{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:0;font-size:14px;color:var(--muted)}
+#fine a{color:var(--muted);text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px;transition:color .2s}
+#fine a:hover,#fine a:focus-visible{color:#fff;outline:none}
 #compose{right:56px;top:50%;transform:translateY(-50%);width:min(600px,46%);gap:14px;padding:36px;border-radius:32px;border:1.3px solid var(--line);background:rgba(0,0,0,.82);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);max-height:calc(100% - 48px);overflow:auto}
 #compose:not([hidden]){display:flex}
 #compose .kind{margin:0;font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
