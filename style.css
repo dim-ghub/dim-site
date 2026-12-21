@@ -88,6 +88,16 @@ body{background:#000!important}
 .pill{transition:border-radius .35s var(--ease)}
 .pill:hover,.pill:focus-visible{border-radius:12px!important;outline:none}
 
+/* scroll / swipe hint for the pages */
+@keyframes nudge{0%,100%{transform:none}50%{transform:translateY(5px)}}
+#hint{position:absolute;left:50%;bottom:22px;translate:-50% 0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 14px;border:0;background:none;cursor:pointer;
+  font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s,color .2s}
+#hint.on{opacity:1;visibility:visible}
+#hint:hover,#hint:focus-visible{color:#fff;outline:none}
+#hint svg{animation:nudge 1.6s var(--ease) infinite}
+.h-swipe{display:none}
+@media (pointer: coarse){.h-scroll{display:none}.h-swipe{display:inline}}
+
 /* planet details */
 #detail{right:56px;top:50%;transform:translateY(-50%);width:min(600px,46%);gap:16px;padding:36px;border-radius:32px;border:1.3px solid var(--line);background:rgba(0,0,0,.8);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 #detail .kind{margin:0;font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
@@ -134,7 +144,7 @@ m3e-snackbar{--m3e-snackbar-container-color:#fff;color:#000}
   h1{font-size:64px}
   .stage[data-stage="0"]{left:24px;top:28px}
   .stage[data-stage="1"],.stage[data-stage="2"],#detail{left:20px;right:20px;top:auto;bottom:28px;transform:none;width:auto}
-  .stage[data-stage="1"]{gap:24px}
+  .stage[data-stage="1"]{gap:24px;bottom:96px}
   .stats{gap:24px 20px}
   .stat-v{font-size:40px}
   #detail{padding:24px;border-radius:24px}

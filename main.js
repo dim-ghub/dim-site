@@ -200,6 +200,7 @@ function render() {
   body.classList.toggle('labels', state.phase === 'live' && state.stage === 0 && !f);
   body.classList.toggle('focused', !!f);
   for (const k of ['b', 'd']) { const r = $('#ring-' + k); if (r) r.style.opacity = f ? (f.ring === k ? 1 : .2) : 1; }
+  $('#hint').classList.toggle('on', state.phase === 'live' && !f && !state.compose && state.stage < STAGES - 1);
   document.querySelectorAll('.stage').forEach(el => el.classList.toggle('on', state.phase === 'live' && !f && !state.compose && +el.dataset.stage === state.stage));
 }
 // ------------------------------------------------------------ intro: press any key, the avatar plays once, the orrery assembles
@@ -321,6 +322,7 @@ $('#orbits').addEventListener('keydown', e => {
   const n = e.target.closest('.node');
   if (n && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); focusOn(n); }
 });
+$('#hint').addEventListener('click', e => { e.stopPropagation(); go(state.stage + 1); });
 $('#d-back').addEventListener('click', e => { e.stopPropagation(); unfocus(); });
 $('#root').addEventListener('click', e => {
   if (state.phase === 'gate') return enter();
