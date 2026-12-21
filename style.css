@@ -132,6 +132,9 @@ body{background:#000!important}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 #compose m3e-button{transition:translate .45s var(--ease)}
 m3e-snackbar{--m3e-snackbar-container-color:#fff;color:#000}
+/* m3e-snackbar measures its height once, while it is still empty, and places itself from the top with it, so longer
+   (two-line) toasts hung off the bottom of the screen. Anchor it to the bottom edge instead. */
+#toast{top:auto;bottom:calc(16px + env(safe-area-inset-bottom, 0px))}
 
 /* easter eggs */
 @keyframes nova{0%{transform:scale(1)}18%{transform:scale(1.18)}100%{transform:scale(1)}}
