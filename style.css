@@ -88,12 +88,14 @@ body{background:#000!important}
 .pill{transition:border-radius .35s var(--ease)}
 .pill:hover,.pill:focus-visible{border-radius:12px!important;outline:none}
 
-/* scroll / swipe hint for the pages */
-@keyframes nudge{0%,100%{transform:none}50%{transform:translateY(5px)}}
-#hint{position:absolute;left:50%;bottom:22px;translate:-50% 0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 14px;border:0;background:none;cursor:pointer;
-  font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s,color .2s}
-#hint.on{opacity:1;visibility:visible}
-#hint:hover,#hint:focus-visible{color:#fff;outline:none}
+/* scroll / swipe hint: an outlined pill like the chips, shown on the first page until the first move */
+@keyframes nudge{0%,100%{transform:none}50%{transform:translateY(3px)}}
+#hint{position:absolute;left:50%;bottom:calc(24px + env(safe-area-inset-bottom, 0px));translate:-50% 0;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px 0 16px;
+  border:1.3px solid var(--soft);border-radius:999px;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);cursor:pointer;
+  font-size:14px;font-weight:500;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .6s var(--ease),transform .6s var(--ease),background .2s,border-radius .35s var(--ease)}
+#hint[hidden]{display:none}
+#hint.on{opacity:1;transform:none}
+#hint:hover,#hint:focus-visible{background:rgba(255,255,255,.08);border-radius:12px;outline:none}
 #hint svg{animation:nudge 1.6s var(--ease) infinite}
 .h-swipe{display:none}
 @media (pointer: coarse){.h-scroll{display:none}.h-swipe{display:inline}}
@@ -147,7 +149,7 @@ m3e-snackbar{--m3e-snackbar-container-color:#fff;color:#000}
   h1{font-size:64px}
   .stage[data-stage="0"]{left:24px;top:28px}
   .stage[data-stage="1"],.stage[data-stage="2"],#detail{left:20px;right:20px;top:auto;bottom:28px;transform:none;width:auto}
-  .stage[data-stage="1"]{gap:24px;bottom:96px}
+  .stage[data-stage="1"]{gap:24px}
   .stats{gap:24px 20px}
   .stat-v{font-size:40px}
   #detail{padding:24px;border-radius:24px}

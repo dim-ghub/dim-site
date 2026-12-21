@@ -26,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&display=swap">
 <link rel="preload" as="image" href="assets/avatar.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body class="phase-gate">
 <m3e-theme color="#ffffff" variant="monochrome" scheme="dark" motion="expressive">
@@ -115,7 +115,7 @@
 <m3e-button id="d-back" variant="outlined" size="medium">Back to orbit</m3e-button>
 </div>
 </section>
-<button id="hint" type="button" aria-label="Next page"><span class="h-scroll">scroll</span><span class="h-swipe">swipe</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button id="hint" type="button" aria-label="Next page" hidden><span class="h-scroll">Scroll</span><span class="h-swipe">Swipe up</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <m3e-snackbar id="toast" dismissible duration="5000"></m3e-snackbar>
 </div>
 </m3e-theme>
@@ -125,6 +125,6 @@
 const M3E = 'https://cdn.jsdelivr.net/npm/@m3e/web@2.15.1/';
 await Promise.all(['theme', 'shape', 'button', 'button-group', 'chips', 'progress-indicator', 'text-field', 'form-field', 'textarea-autosize', 'loading-indicator', 'snackbar'].map(m => import(M3E + m + '/+esm')));
 </script>
-<script src="main.js"></script>
+<script src="main.js?v=2"></script>
 </body>
 </html>

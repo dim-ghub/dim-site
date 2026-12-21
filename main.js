@@ -194,6 +194,15 @@ function camera() {
                                      : [v.x0 + v.w * .27, v.y0 + v.h * .5, Math.min(.8, v.h / 1100)];
   return camFor(state.stage);
 }
+// the scroll / swipe hint: shown on the first page until the visitor moves between pages once, then fades out for good
+let hintDone = false, hintT;
+try { hintDone = localStorage.getItem('dim-hint') === '1'; } catch {}
+function hint(show) {
+  const el = $('#hint');
+  clearTimeout(hintT);
+  if (show) { el.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on'))); }
+  else if (!el.hidden) { el.classList.remove('on'); hintT = setTimeout(() => { el.hidden = true; }, 600); }
+}
 function render() {
   const c = camera();
   cam.style.transform = `translate(${c[0].toFixed(1)}px, ${c[1].toFixed(1)}px) scale(${c[2]})`;
@@ -202,7 +211,7 @@ function render() {
   body.classList.toggle('labels', state.phase === 'live' && state.stage === 0 && !f);
   body.classList.toggle('focused', !!f);
   for (const k of ['b', 'd']) { const r = $('#ring-' + k); if (r) r.style.opacity = f ? (f.ring === k ? 1 : .2) : 1; }
-  $('#hint').classList.toggle('on', state.phase === 'live' && !f && !state.compose && state.stage < STAGES - 1);
+  hint(state.phase === 'live' && !f && !state.compose && state.stage === 0 && !hintDone);
   document.querySelectorAll('.stage').forEach(el => el.classList.toggle('on', state.phase === 'live' && !f && !state.compose && +el.dataset.stage === state.stage));
 }
 // ------------------------------------------------------------ intro: press any key, the avatar plays once, the orrery assembles
@@ -282,6 +291,7 @@ function renderSite(site) {
 
 // ------------------------------------------------------------ stages and planets
 function go(i) {
+  if (!hintDone) { hintDone = true; try { localStorage.setItem('dim-hint', '1'); } catch {} }
   state.stage = (i + STAGES) % STAGES;
   state.focus = null;
   $('#detail').hidden = true;
