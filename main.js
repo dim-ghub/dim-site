@@ -121,14 +121,16 @@ function drawTrail(now) {
   // the streak: segments thin out and fade towards the tail
   tctx.lineCap = 'round'; tctx.strokeStyle = '#fff';
   for (let i = 1; i < trail.length; i++) {
-    const life = 1 - (now - trail[i][2]) / TRAIL_MS;
+    const life = Math.min(1, 1 - (now - trail[i][2]) / TRAIL_MS);
     tctx.globalAlpha = life * .7; tctx.lineWidth = .5 + life * 2.2;
     tctx.beginPath(); tctx.moveTo(trail[i - 1][0], trail[i - 1][1]); tctx.lineTo(trail[i][0], trail[i][1]); tctx.stroke();
   }
   // shed shapes: drift outward, morph through the M3E shapes, shrink and fade
   tctx.fillStyle = '#fff';
   for (const s of sparks) {
-    const age = (now - s.born) / SPARK_MS, k = 1 - ease(age), dt = (now - s.born) / 1000;
+    // the frame time can be a little older than a spark born in this frame's pointermove; a negative age would index
+    // frames[-1], throw, and stop the animation loop with the trail frozen on screen
+    const ms = Math.max(0, now - s.born), age = ms / SPARK_MS, k = 1 - ease(age), dt = ms / 1000;
     const [path] = frames[Math.floor((s.phase + age) * FRAMES) % FRAMES];
     tctx.globalAlpha = .85 * k;
     const sc = s.size * k * .5;
@@ -152,6 +154,7 @@ function sizeCanvas() {
   for (const c of [canvas, trailCanvas]) { c.width = Math.round(innerWidth * dpr); c.height = Math.round(innerHeight * dpr); }
 }
 function drawField(now) {
+  if (!reduced) requestAnimationFrame(drawField);   // queue the next frame first, so one bad frame can't stop the loop
   if (state.phase === 'live' || reduced) {
     const v = visible(), k = v.k * dpr, time = reduced ? 1 : now / 1000;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -176,7 +179,6 @@ function drawField(now) {
   }
   flick();
   if (state.phase === 'live') drawTrail(now);
-  if (!reduced) requestAnimationFrame(drawField);
 }
 
 // ------------------------------------------------------------ render
